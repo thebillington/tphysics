@@ -157,7 +157,7 @@ rejected with “There is already a program called …”. A final membership ch
 after the prompt resolves is cheap.
 
 **Local storage failure is visible, not fatal.** The load overlay keeps a
-read-only **“Old saves in this browser”** section, with Open / Download / Copy
+read-only **“Old saves in this browser”** section, with Open / Download
 and a “Try importing again” action, when either:
 
 - a **write** failed during migration (the work is only in `localStorage`); or
@@ -167,7 +167,7 @@ Keys that were deliberately skipped because a vault program already has that
 name, or whose names are unusable or empty, are listed separately as “also kept
 in the old format” but are not offered as a retry target; retrying those would
 only skip again. If `boot-local.js` cannot load at all, `editor.js` still lists
-the raw `tphysics_file_*` names with Download/Copy, so the one failure mode where
+the raw `tphysics_file_*` names with Open/Download, so the one failure mode where
 the vault is unavailable never makes old work invisible.
 
 ### 5.2 Sync mapping
@@ -352,7 +352,7 @@ web/editor.js          no static imports
   - await import('./js/boot-local.js')  -> mountLocal(host)
        returns { programs, list, refreshList, flush, confirmLeave, deleteProgram, legacy }
        catch: Save/Load disabled, Download remains, but editor.js still lists
-              raw localStorage keys for Download/Copy
+              raw localStorage keys for Open/Download
   - await import('./js/sync-boot.js')   -> mountSync(host, local)
        catch: local persistence stays, GitHub controls absent
 
@@ -391,7 +391,7 @@ handler", and it only ever runs local → sync.
 If the sync layer fails, Ctrl+S still saves locally, the list still works, and
 Download remains the escape hatch. If the local layer fails, `editor.js` falls
 back to a plain `localStorage` listing of `tphysics_file_*` names with
-Download/Copy, so old work is never invisible.
+Open/Download, so old work is never invisible.
 
 `editor.js` owns the file indicator's **text and title**; the title carries the
 program name plus “saved on this device · not in GitHub yet”, so the hover text

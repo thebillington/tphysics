@@ -157,6 +157,21 @@ export async function mountSync(host, local) {
         pullNote.hidden = text === '';
     }
 
+    function showConflictNotice() {
+        local.list?.setConflicted([...conflictedNames]);
+        if (conflictedNames.size === 0) {
+            setNotice('');
+            local.list?.setNotice('');
+            return;
+        }
+        const message =
+            conflictedNames.size +
+            (conflictedNames.size === 1 ? ' program needs' : ' programs need') +
+            ' a decision. Open it and commit to choose which copy to keep.';
+        setNotice(message, 'error');
+        local.list?.setNotice(message);
+    }
+
     /* ---- Pull --------------------------------------------------------- */
 
     let lastStatus = sync.status;
@@ -375,7 +390,7 @@ export async function mountSync(host, local) {
         }
 
         conflictedNames.delete(name);
-        local.list?.setConflicted([...conflictedNames]);
+        showConflictNotice();
         await refreshCommitState();
         await local.refreshList();
         const count = result.restored.length + result.removed.length;
@@ -507,11 +522,7 @@ export async function mountSync(host, local) {
             );
             if (result.project) {
                 conflictedNames.delete(result.project);
-                local.list?.setConflicted([...conflictedNames]);
-                if (conflictedNames.size === 0) {
-                    setNotice('');
-                    local.list?.setNotice('');
-                }
+                showConflictNotice();
             }
             void refreshCommitState();
         },

@@ -662,12 +662,37 @@
                 body.append(row);
             }
 
+            const close = document.getElementById('close-load');
+            const hide = () => overlay.classList.add('hidden');
+            if (close && close.dataset.fallbackBound !== '1') {
+                close.dataset.fallbackBound = '1';
+                close.addEventListener('click', hide);
+            }
+            if (overlay.dataset.fallbackBound !== '1') {
+                overlay.dataset.fallbackBound = '1';
+                overlay.addEventListener('click', (event) => {
+                    if (
+                        event.target === overlay ||
+                        (event.target instanceof Element &&
+                            event.target.classList.contains('overlay-backdrop'))
+                    ) {
+                        hide();
+                    }
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && !overlay.classList.contains('hidden')) {
+                        hide();
+                    }
+                });
+            }
+
             actions.openLoad = () => {
                 overlay.classList.remove('hidden');
             };
             const loadBtn = document.getElementById('load-btn');
             if (loadBtn) {
                 loadBtn.disabled = false;
+                loadBtn.title = 'Open an old save';
             }
         }
 
