@@ -326,7 +326,10 @@ export function mountConflict(root, handlers = {}) {
             return card;
         }
 
-        choices.append(option('local', 'Keep mine'), option('remote', githubChoiceLabel(conflict.kind)));
+        choices.append(
+            option('local', "This device's version"),
+            option('remote', githubChoiceLabel(conflict.kind)),
+        );
 
         row.append(path, explain, choices);
         choiceCards.set(conflict.path, choices);
@@ -334,7 +337,7 @@ export function mountConflict(root, handlers = {}) {
     }
 
     function render() {
-        projectLine.textContent = state.project || 'This project';
+        projectLine.textContent = state.project || 'This program';
         body.replaceChildren();
         footer.replaceChildren();
         confirmBtn = null;
@@ -346,7 +349,7 @@ export function mountConflict(root, handlers = {}) {
 
         const shortcuts = el('div', 'conflict-shortcuts');
         const shortcutLabel = el('span', 'conflict-shortcuts-label', 'All files at once:');
-        const keepAll = button('Keep all mine', 'quiet', () => chooseAll('local'));
+        const keepAll = button('Keep all from this device', 'quiet', () => chooseAll('local'));
         const useAll = button('Use all from GitHub', 'quiet', () => chooseAll('remote'));
         keepAll.classList.add('sync-btn-small');
         useAll.classList.add('sync-btn-small');
@@ -356,7 +359,7 @@ export function mountConflict(root, handlers = {}) {
         list.setAttribute('role', 'group');
         list.setAttribute('aria-labelledby', listLabelId);
 
-        const listLabel = el('h3', 'sync-section-label conflict-list-label', 'Files changed in two places');
+        const listLabel = el('h3', 'sync-section-label conflict-list-label', 'Changed in two places');
         listLabel.id = listLabelId;
 
         state.conflicts.forEach((conflict, index) => {
@@ -366,7 +369,7 @@ export function mountConflict(root, handlers = {}) {
         const consequence = el(
             'p',
             'conflict-consequence',
-            'Keeping your copy saves it as a new change. Using GitHub\'s replaces the copy on this device. Nothing already saved in your history is changed.',
+            'You cannot compare them here. Keeping this device\'s version never loses anything: GitHub keeps the old copy in the repository\'s history. Using GitHub\'s version replaces the copy on this device, and that edit is not in any commit.',
         );
         consequence.id = consequenceId;
 

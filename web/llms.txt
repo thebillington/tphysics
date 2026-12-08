@@ -9,7 +9,7 @@
 - For teachers: https://tphysics.uk/for-teachers/
 - Source code: https://github.com/thebillington/tphysics
 - Author: Billy Rebecchi (https://thebillington.co.uk)
-- Cost: free, open source, no account
+- Cost: free and open source; no account is needed to run or save locally
 - Distribution: a single file, `tphysics.py`
 - Dependencies: Python standard library only (turtle, tkinter, math, time)
 - Supported Python: Python 3
@@ -17,7 +17,7 @@
 - Input: keyboard and mouse
 - Shapes: points, rectangles and circles, plus text and buttons
 - Classroom examples: key presses, clicks, collisions, text, buttons, Pong, Flappy Bird, platformer, aim trainer, chase games, snow globe
-- Browser editor: no install and no account, powered by Pyodide
+- Browser editor: no install and no account needed, powered by Pyodide; GitHub sync is optional
 - Not included: pygame, sprite sheets, audio engine, asset pipeline, physics bodies beyond simple collision checks
 
 ## Pages

@@ -495,6 +495,15 @@ export function mountConnect(element, sync) {
                 run: startSignIn,
             };
         }
+        if (kind === 'network') {
+            return {
+                message:
+                    'Could not reach the sign-in service. Your school network may block it. ' +
+                    'Everything else still works.',
+                label: 'Try again',
+                run: startSignIn,
+            };
+        }
         if (kind === 'auth' || errorSource === 'signin') {
             return {
                 message: 'GitHub needs you to sign in again.',
@@ -518,7 +527,7 @@ export function mountConnect(element, sync) {
         }
         if (kind === 'network') {
             return {
-                message: 'pydle could not reach GitHub. You can keep working and try again when you are online.',
+                message: 'Could not reach the sign-in service. Your school network may block it. Everything else still works.',
                 label: 'Try again',
                 run: retryConnect,
             };
@@ -548,7 +557,7 @@ export function mountConnect(element, sync) {
         about.append(
             el('strong', '', 'What connecting does. '),
             document.createTextNode(
-                'pydle asks GitHub for a small amount of access, so it can keep one repository up to date for you. There is no pydle account and no extra password to remember.',
+                'GitHub will ask you to allow read and write access to all your repositories. This editor only uses the one repository it creates, but the permission GitHub gives is wider than that. If you would rather not, everything still works without signing in.',
             ),
         );
 
@@ -556,15 +565,15 @@ export function mountConnect(element, sync) {
         owns.append(
             el('strong', '', 'The repository is yours. '),
             document.createTextNode(
-                'It sits in your GitHub account, under your name. You can open it, download it, share it or delete it without asking us, and it stays yours even if pydle is not around.',
+                'It sits in your GitHub account, under your name. You can open it, download it, share it or delete it without asking us, and it stays yours even if tphysics is not around.',
             ),
         );
 
         const sees = el('p');
         sees.append(
-            el('strong', '', 'What pydle can see. '),
+            el('strong', '', 'What tphysics can see. '),
             document.createTextNode(
-                'GitHub asks you to allow pydle to read and write your repositories. pydle only ever touches the one it makes for you. It never sees your GitHub password, and it does not read your other repositories, your email or your profile.',
+                "GitHub\'s permission covers all your repositories, but this editor only ever touches the one it creates. It never sees your GitHub password, your email or your profile.",
             ),
         );
 
@@ -572,7 +581,7 @@ export function mountConnect(element, sync) {
         offline.append(
             el('strong', '', 'Your work stays usable offline. '),
             document.createTextNode(
-                'Every project is kept on this device as well. You can write and run code with no internet at all, and pydle catches up with GitHub when the connection comes back.',
+                'Every program is kept on this device as well. You can write and run code with no internet at all; GitHub is only updated when you commit.',
             ),
         );
 
@@ -581,7 +590,7 @@ export function mountConnect(element, sync) {
         stepOne.append(
             document.createTextNode('Press '),
             el('strong', '', 'Sign in with GitHub'),
-            document.createTextNode(' and pydle shows you an eight-character code.'),
+            document.createTextNode(' and tphysics shows you an eight-character code.'),
         );
         const stepTwo = el('li');
         stepTwo.append(
@@ -591,7 +600,7 @@ export function mountConnect(element, sync) {
         );
         const stepThree = el('li');
         stepThree.append(
-            document.createTextNode('Check that pydle is the name on the page, then press Authorize.'),
+            document.createTextNode('Check that the page names tphysics, then press Authorize.'),
         );
         steps.append(stepOne, stepTwo, stepThree);
 
@@ -606,13 +615,24 @@ export function mountConnect(element, sync) {
         return details;
     }
 
+    function blockedGitHub() {
+        cancelSignIn();
+        const error = new Error(
+            'Sign-in needs github.com, which this network may block. Everything else still works.',
+        );
+        error.kind = 'network';
+        localError = error;
+        errorSource = 'signin';
+        render();
+    }
+
     function renderIdle() {
         root.append(
             el('p', 'sync-lede', 'Keep your work in a repository that belongs to you.'),
             el(
                 'p',
                 'sync-text',
-                'Sign in with GitHub and pydle saves a copy of every project in your own repository. Your work also stays on this device, so you can keep going without a connection.',
+                'Sign in with GitHub and you can commit a program to your own private repository. Your work also stays on this device, so you can keep going without a connection.',
             ),
         );
 
@@ -624,7 +644,7 @@ export function mountConnect(element, sync) {
             el(
                 'p',
                 'sync-meta',
-                'You need a GitHub account. GitHub accounts are for people aged 13 and over.',
+                'You need a GitHub account. GitHub accounts are for people aged 13 and over, so ask your teacher or a parent before you sign in. You can keep using the editor without one.',
             ),
             howItWorks(),
         );
@@ -709,7 +729,7 @@ export function mountConnect(element, sync) {
             el(
                 'p',
                 'sync-meta',
-                'Only type this code on a GitHub page you opened yourself. A code someone sends you might not be from pydle.',
+                'Never type a code someone else gives you. Only type it on a GitHub page you opened yourself.',
             ),
         );
 
@@ -725,17 +745,21 @@ export function mountConnect(element, sync) {
         const actions = el('div', 'sync-actions sync-actions-between');
         actions.append(waiting, right);
         root.append(actions);
+
+        const escape = el('div', 'sync-actions');
+        escape.append(button('Can\'t open GitHub?', 'quiet', blockedGitHub));
+        root.append(escape);
     }
 
     function renderWorkspace() {
         const login = typeof sync?.identity?.login === 'string' ? sync.identity.login : '';
 
         root.append(
-            el('p', 'sync-lede', 'One more step: pydle needs somewhere to keep your work.'),
+            el('p', 'sync-lede', 'One more step: tphysics needs somewhere to keep your programs.'),
             el(
                 'p',
                 'sync-text',
-                'There is no repository called pydle-workspace in your account yet. pydle can create one for you. It is private, so only you can see it, and you can delete it whenever you like.',
+                'There is no repository called tphysics-workspace in your account yet. tphysics can create one for you. It is private, so only you can see it, and you can delete it whenever you like. If one already exists with other work in it, rename it on GitHub first.',
             ),
         );
 
@@ -779,7 +803,7 @@ export function mountConnect(element, sync) {
         const login = typeof sync?.identity?.login === 'string' ? sync.identity.login : '';
         const offline = sync?.status === 'offline';
 
-        root.append(el('p', 'sync-lede', 'Your work is saved in your GitHub repository.'));
+        root.append(el('p', 'sync-lede', 'Your commits go to your GitHub repository. Your programs are also on this device.'));
 
         const summary = el('div', 'sync-repo');
         summary.append(el('p', 'sync-repo-name', owner && repo ? `${owner}/${repo}` : 'Your repository'));
@@ -793,7 +817,7 @@ export function mountConnect(element, sync) {
                 el(
                     'p',
                     'sync-note',
-                    'You are offline. Your work is still here, and pydle will catch up with GitHub when you are back online.',
+                    'You are offline. Your programs are still here; commit and check GitHub again when the connection returns.',
                 ),
             );
         } else {
@@ -801,7 +825,7 @@ export function mountConnect(element, sync) {
                 el(
                     'p',
                     'sync-text',
-                    'A copy also stays on this device, so you can keep working with no connection.',
+                    'Your programs are also saved on this device, so you can keep working with no connection.',
                 ),
             );
         }
@@ -822,7 +846,7 @@ export function mountConnect(element, sync) {
             el(
                 'p',
                 'sync-meta',
-                'Forgetting this device removes the sign-in from this browser. Your repository and your work stay exactly where they are.',
+                'Forgetting this device removes the sign-in from this browser. It does not remove the permission from your GitHub account (revoke it at github.com/settings/applications) and it does not delete the programs saved on this device.',
             ),
         );
     }
@@ -838,7 +862,7 @@ export function mountConnect(element, sync) {
             lastLoggedSignature = signature;
             // The panel shows a sentence a person can act on; the console keeps the
             // detail, which is the only way to diagnose a failure reported second-hand.
-            console.error('[pydle] sync error:', error);
+            console.error('[tphysics] sync error:', error);
         }
 
         root.append(

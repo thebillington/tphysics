@@ -4,7 +4,7 @@
 
 tphysics is a cross platform physics engine built for educational purposes.
 
-- Run it in the browser: [https://tphysics.uk](https://tphysics.uk)
+- Run it in the browser: [https://tphysics.uk](https://tphysics.uk). Programs save on the device; committing to a private GitHub repository is optional.
 - Guide for teachers: [https://tphysics.uk/for-teachers/](https://tphysics.uk/for-teachers/)
 
 The entire engine is contained in a single file and uses Turtle graphics for rendering, making it an excellent candidate for use in the classroom.

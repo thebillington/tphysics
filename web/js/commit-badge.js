@@ -29,7 +29,7 @@ export function commitBadge({ signedIn, project, count }) {
             visible: false,
             count: 0,
             label: 'Commit',
-            title: 'Put this project\u2019s changes in GitHub',
+            title: 'Put this program in GitHub',
         };
     }
 

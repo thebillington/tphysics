@@ -117,12 +117,20 @@ if button.check_click(x, y):
 
 ## Saving Your Work
 
-- **Save** — saves to your browser (Ctrl+S)
-- **Load** — opens a saved file
+- **Save** — saves the program on this device (Ctrl+S)
+- **Open** — opens a program saved on this device
+- **Commit** — copies the program into your own GitHub repository, with a message
+- **Discard** — puts the program back to the version you last committed
 - **Download** — downloads as a `.py` file
 - **Copy** — copies your code to clipboard
 
-> Files saved in your browser are only available on this device.
+> A program is stored on this device. **Commit** puts a copy in GitHub, if you
+> have signed in. Nothing is sent to GitHub unless you commit, and your programs
+> are still available on this device without an account.
+
+GitHub sign-in is optional. A GitHub account is for people aged 13 and over, so
+ask your teacher or a parent before you sign in. The repository is private and
+belongs to the signed-in account, not to the school.
 
 ## Tips
 

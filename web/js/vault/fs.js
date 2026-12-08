@@ -350,6 +350,16 @@ function isMissing(error) {
  * @returns {boolean}
  */
 function hasOpfs() {
+    // `?storage=idb` is a diagnostic escape hatch: it lets the IndexedDB backend
+    // be exercised in a real browser (and in headless smoke tests, where OPFS can
+    // stall). It never changes the choice for a normal visit.
+    if (
+        typeof location !== 'undefined' &&
+        typeof location.search === 'string' &&
+        /[?&]storage=idb\b/.test(location.search)
+    ) {
+        return false;
+    }
     return (
         typeof navigator !== 'undefined' &&
         navigator.storage !== undefined &&

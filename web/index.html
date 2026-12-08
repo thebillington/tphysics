@@ -62,7 +62,7 @@
           "@id": "https://tphysics.uk/#app",
           "name": "tphysics browser editor",
           "url": "https://tphysics.uk/",
-          "description": "Run tphysics Python game engine examples in the browser. No install, no account and no server.",
+          "description": "Run tphysics Python game engine examples in the browser. No install, no account and no server needed to run; GitHub sync is optional.",
           "applicationCategory": "EducationalApplication",
           "operatingSystem": "Any",
           "browserRequirements": "Requires JavaScript and WebAssembly",
@@ -90,6 +90,11 @@
     <link rel="stylesheet" href="vendor/codemirror/dracula.min.css">
     <link rel="stylesheet" href="vendor/github-markdown/github-markdown.min.css">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="css/dialog.css">
+    <link rel="stylesheet" href="css/sync.css">
+    <link rel="stylesheet" href="css/commit.css">
+    <link rel="stylesheet" href="css/conflict.css">
+    <link rel="stylesheet" href="css/program-list.css">
 </head>
 <body>
     <header>
@@ -98,6 +103,8 @@
             <select id="example-select" class="example-select">
                 <option value="">— Load Example —</option>
             </select>
+            <span id="sync-status" class="sync-status"></span>
+            <span id="sync-notice" class="sync-notice" role="status" aria-live="polite" hidden></span>
             <button id="instructions-btn" class="btn btn-instr">Instructions</button>
             <a href="https://github.com/thebillington/tphysics/issues/new" target="_blank" rel="noopener noreferrer" class="btn btn-issue">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
@@ -111,17 +118,24 @@
             <div class="editor-toolbar">
                 <span class="panel-label-inline">editor</span>
                 <div class="editor-toolbar-right">
-                    <span id="file-indicator" class="file-indicator" title="Saved in browser only">untitled</span>
-                    <button id="save-btn" class="toolbar-btn" title="Save to browser (Ctrl+S)">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    <span id="file-indicator" class="file-indicator" title="Not saved yet">untitled</span>
+                    <button id="save-btn" class="toolbar-btn" title="Save on this device (Ctrl+S)" aria-label="Save on this device (Ctrl+S)">
+                        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <span id="save-count" class="toolbar-count" aria-hidden="true" hidden></span>
                     </button>
-                    <button id="load-btn" class="toolbar-btn" title="Load saved file">
+                    <button id="discard-btn" class="toolbar-label-btn toolbar-discard" type="button" hidden title="Throw away changes that are not in GitHub">Discard</button>
+                    <button id="commit-btn" class="toolbar-label-btn toolbar-commit" type="button" hidden title="Put this program in GitHub">
+                        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="22"/></svg>
+                        <span class="toolbar-label-text">Commit</span>
+                        <span id="commit-count" class="toolbar-commit-count" aria-hidden="true"></span>
+                    </button>
+                    <button id="load-btn" class="toolbar-btn" title="Open a saved program" aria-label="Open a saved program">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                     </button>
-                    <button id="download-btn" class="toolbar-btn" title="Download as .py file">
+                    <button id="download-btn" class="toolbar-btn" title="Download as .py file" aria-label="Download as .py file">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     </button>
-                    <button id="copy-btn" class="toolbar-btn" title="Copy to clipboard">
+                    <button id="copy-btn" class="toolbar-btn" title="Copy to clipboard" aria-label="Copy to clipboard">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     </button>
                 </div>
@@ -179,551 +193,38 @@ while True:
 
     <div id="load-overlay" class="overlay hidden">
         <div class="overlay-backdrop"></div>
-        <div class="overlay-content">
+        <div class="overlay-content" role="dialog" aria-modal="true" aria-labelledby="load-title">
             <div class="overlay-header">
-                <h2>Load File <span class="file-note">(browser storage only)</span></h2>
+                <h2 id="load-title">Open a program <span class="file-note">(on this device)</span></h2>
                 <button id="close-load" class="btn btn-close">&times;</button>
             </div>
             <div id="load-body" class="file-list"></div>
+            <div id="legacy-saves" class="legacy-saves" hidden></div>
         </div>
     </div>
+
+    <div id="sync-overlay" class="overlay sync-overlay hidden">
+        <div class="overlay-backdrop"></div>
+        <div class="overlay-content" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+            <div class="overlay-header">
+                <h2 id="sync-title">GitHub</h2>
+                <button id="close-sync" class="btn btn-close" aria-label="Close GitHub" type="button">&times;</button>
+            </div>
+            <div class="sync-body">
+                <p id="sync-pull-note" class="sync-pull-note" role="status" aria-live="polite" hidden></p>
+                <div id="connect-panel"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="commit-root"></div>
 
     <script src="vendor/codemirror/codemirror.min.js"></script>
     <script src="vendor/codemirror/python.min.js"></script>
     <script src="vendor/codemirror/comment.min.js"></script>
     <script src="vendor/marked/marked.min.js"></script>
 
-    <script>
-        const editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
-            mode: 'python',
-            theme: 'dracula',
-            lineNumbers: true,
-            indentUnit: 4,
-            tabSize: 4,
-            indentWithTabs: false,
-            extraKeys: {
-                'Ctrl-/': 'toggleComment',
-                'Cmd-/': 'toggleComment',
-            },
-            viewportMargin: Infinity,
-        });
-
-        editor.on('focus', () => {
-            if (tickRunning) stopCode();
-        });
-
-        const runBtn = document.getElementById('run-btn');
-        const stopBtn = document.getElementById('stop-btn');
-        const statusEl = document.getElementById('status');
-        const consoleEl = document.getElementById('console');
-        const canvas = document.getElementById('game-canvas');
-        const fileIndicator = document.getElementById('file-indicator');
-        const saveBtn = document.getElementById('save-btn');
-        const loadBtn = document.getElementById('load-btn');
-        const downloadBtn = document.getElementById('download-btn');
-        const copyBtn = document.getElementById('copy-btn');
-        const resizeHandle = document.getElementById('resize-handle');
-        const canvasPanel = document.querySelector('.canvas-panel');
-
-        let worker = null;
-        let workerReady = false;
-        let offscreenCanvas = null;
-        let tickRunning = false;
-        let currentFileName = null;
-        let lastSavedCode = editor.getValue();
-        let dirty = false;
-        const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ']);
-        const STORAGE_PREFIX = 'tphysics_file_';
-
-        let isResizing = false;
-        const originalAspect = canvas.width / canvas.height;
-
-        resizeHandle.addEventListener('mousedown', (e) => {
-            isResizing = true;
-            resizeHandle.classList.add('active');
-            document.body.style.cursor = 'col-resize';
-            document.body.style.userSelect = 'none';
-            e.preventDefault();
-        });
-        document.addEventListener('mousemove', (e) => {
-            if (!isResizing) return;
-            const mainRect = document.querySelector('main').getBoundingClientRect();
-            const newWidth = mainRect.right - e.clientX;
-            const clampedWidth = Math.max(400, Math.min(1000, newWidth));
-            canvasPanel.style.width = clampedWidth + 'px';
-        });
-        document.addEventListener('mouseup', () => {
-            if (isResizing) {
-                isResizing = false;
-                resizeHandle.classList.remove('active');
-                document.body.style.cursor = '';
-                document.body.style.userSelect = '';
-            }
-        });
-
-        const hResizeHandle = document.getElementById('h-resize-handle');
-        const consoleWrapper = document.querySelector('.console-wrapper');
-        const canvasWrapper = document.querySelector('.canvas-wrapper');
-        let isHResizing = false;
-
-        hResizeHandle.addEventListener('mousedown', (e) => {
-            isHResizing = true;
-            hResizeHandle.classList.add('active');
-            document.body.style.cursor = 'row-resize';
-            document.body.style.userSelect = 'none';
-        });
-        document.addEventListener('mousemove', (e) => {
-            if (!isHResizing) return;
-            const canvasRect = canvasWrapper.getBoundingClientRect();
-            const newConsoleHeight = window.innerHeight - e.clientY - 56 - 10;
-            const minConsoleHeight = 80;
-            const maxConsoleHeight = canvasRect.height - 100;
-            consoleWrapper.style.height = Math.max(minConsoleHeight, Math.min(maxConsoleHeight, newConsoleHeight)) + 'px';
-        });
-        document.addEventListener('mouseup', () => {
-            if (isHResizing) {
-                isHResizing = false;
-                hResizeHandle.classList.remove('active');
-                document.body.style.cursor = '';
-                document.body.style.userSelect = '';
-            }
-        });
-
-        function updateFileIndicator() {
-            const name = currentFileName || 'untitled';
-            fileIndicator.textContent = dirty ? name + ' •' : name;
-        }
-
-        function markDirty() {
-            const code = editor.getValue();
-            dirty = code !== lastSavedCode;
-            updateFileIndicator();
-        }
-
-        editor.on('change', markDirty);
-
-        function checkUnsaved() {
-            if (dirty) {
-                return confirm('You have unsaved changes. Discard them?');
-            }
-            return true;
-        }
-
-        function saveFile() {
-            const code = editor.getValue();
-            if (currentFileName === null) {
-                currentFileName = prompt('Save as (name):', 'my_game');
-                if (currentFileName === null) return;
-                currentFileName = currentFileName.trim().replace(/\.py$/, '');
-                if (!currentFileName) { currentFileName = null; return; }
-            }
-            const key = STORAGE_PREFIX + currentFileName;
-            try {
-                localStorage.setItem(key, code);
-            } catch (e) {
-                alert('Save failed: ' + e.message);
-                return;
-            }
-            lastSavedCode = code;
-            dirty = false;
-            updateFileIndicator();
-            showStatus('Saved: ' + currentFileName, 'ready');
-        }
-
-        function loadFile(name) {
-            const key = STORAGE_PREFIX + name;
-            const code = localStorage.getItem(key);
-            if (code === null) return;
-            if (!checkUnsaved()) return;
-            if (tickRunning) stopCode();
-            editor.setValue(code);
-            currentFileName = name;
-            lastSavedCode = code;
-            dirty = false;
-            clearConsole();
-            showStatus('Loaded: ' + name, 'ready');
-            updateFileIndicator();
-            closeLoadOverlay();
-        }
-
-        function deleteFile(name) {
-            if (!confirm('Delete "' + name + '"?')) return;
-            localStorage.removeItem(STORAGE_PREFIX + name);
-            refreshLoadList();
-        }
-
-        function getSavedFiles() {
-            const files = [];
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (key.startsWith(STORAGE_PREFIX)) {
-                    files.push(key.slice(STORAGE_PREFIX.length));
-                }
-            }
-            files.sort();
-            return files;
-        }
-
-        const loadOverlay = document.getElementById('load-overlay');
-        const closeLoadBtn = document.getElementById('close-load');
-        const loadBody = document.getElementById('load-body');
-
-        function refreshLoadList() {
-            loadBody.innerHTML = '';
-            const files = getSavedFiles();
-            if (files.length === 0) {
-                loadBody.textContent = 'No saved files yet. Use Save to store your code in your browser.';
-                return;
-            }
-            for (const name of files) {
-                const row = document.createElement('div');
-                row.className = 'file-item';
-                const nameSpan = document.createElement('span');
-                nameSpan.className = 'file-item-name';
-                nameSpan.textContent = name;
-                nameSpan.addEventListener('click', () => loadFile(name));
-                const delBtn = document.createElement('button');
-                delBtn.className = 'btn btn-file-delete';
-                delBtn.textContent = '✕';
-                delBtn.title = 'Delete';
-                delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteFile(name); });
-                row.appendChild(nameSpan);
-                row.appendChild(delBtn);
-                loadBody.appendChild(row);
-            }
-        }
-
-        function openLoadOverlay() {
-            refreshLoadList();
-            loadOverlay.classList.remove('hidden');
-        }
-
-        function closeLoadOverlay() {
-            loadOverlay.classList.add('hidden');
-        }
-
-        loadBtn.addEventListener('click', openLoadOverlay);
-        closeLoadBtn.addEventListener('click', closeLoadOverlay);
-        loadOverlay.addEventListener('click', (e) => {
-            if (e.target === loadOverlay || e.target.classList.contains('overlay-backdrop')) {
-                closeLoadOverlay();
-            }
-        });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !loadOverlay.classList.contains('hidden')) {
-                closeLoadOverlay();
-            }
-        });
-
-        saveBtn.addEventListener('click', saveFile);
-
-        downloadBtn.addEventListener('click', () => {
-            const code = editor.getValue();
-            const name = (currentFileName || 'untitled') + '.py';
-            const blob = new Blob([code], { type: 'text/x-python' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = name;
-            a.click();
-            URL.revokeObjectURL(url);
-        });
-
-        copyBtn.addEventListener('click', () => {
-            navigator.clipboard.writeText(editor.getValue()).then(() => {
-                showStatus('Copied to clipboard', 'ready');
-            });
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                e.preventDefault();
-                saveFile();
-            }
-        });
-
-        function log(msg) {
-            consoleEl.textContent += msg + '\n';
-            consoleEl.scrollTop = consoleEl.scrollHeight;
-        }
-
-        function clearConsole() {
-            consoleEl.textContent = '';
-        }
-
-        function showStatus(text, type) {
-            statusEl.textContent = text;
-            statusEl.className = 'status' + (type ? ' status-' + type : '');
-        }
-
-        const MODULE_FILES = {
-            '/modules/tphysics.py': 'tphysics.py',
-            '/modules/turtle.py': 'modules/turtle.py',
-            '/modules/tkinter/__init__.py': 'modules/tkinter/__init__.py',
-            '/modules/tkinter/font.py': 'modules/tkinter/font.py',
-        };
-
-        const EXAMPLES = {
-            'Basics': [
-                { name: 'Drawing Shapes', path: 'examples/basics/drawing_shapes.py' },
-                { name: 'Movement', path: 'examples/basics/movement.py' },
-                { name: 'Key Presses', path: 'examples/basics/key_presses.py' },
-                { name: 'Key Presses (Functions)', path: 'examples/basics/keys_presses_functions.py' },
-                { name: 'Collisions', path: 'examples/basics/collisions.py' },
-                { name: 'Detecting Clicks', path: 'examples/basics/detecting_clicks.py' },
-                { name: 'Writing Text', path: 'examples/basics/writing_text.py' },
-                { name: 'Text Alignment', path: 'examples/basics/text_align.py' },
-                { name: 'Buttons', path: 'examples/basics/buttons_simple.py' },
-                { name: 'Pause Button', path: 'examples/basics/buttons.py' },
-                { name: 'Scenes', path: 'examples/basics/scenes.py' },
-            ],
-            'Games': [
-                { name: 'Simple Chase', path: 'examples/games/chase_game_simple.py' },
-                { name: 'Chase Game', path: 'examples/games/chase_game.py' },
-                { name: 'Flappy Bird', path: 'examples/games/flappy_bird.py' },
-                { name: 'Pong', path: 'examples/games/pong.py' },
-                { name: 'Platformer', path: 'examples/games/platformer.py' },
-                { name: 'Apple Catch', path: 'examples/games/apple_catch.py' },
-                { name: 'Aim Trainer', path: 'examples/games/aim_trainer.py' },
-                { name: 'Snowglobe', path: 'examples/lesson_plans/snowglobe.py' },
-            ],
-        };
-
-        const exampleSelect = document.getElementById('example-select');
-        for (const [group, items] of Object.entries(EXAMPLES)) {
-            const optgroup = document.createElement('optgroup');
-            optgroup.label = group;
-            for (const g of items) {
-                const opt = document.createElement('option');
-                opt.value = g.path;
-                opt.textContent = g.name;
-                optgroup.appendChild(opt);
-            }
-            exampleSelect.appendChild(optgroup);
-        }
-
-        async function loadExample(path) {
-            try {
-                const resp = await fetch(path + '?t=' + Date.now());
-                if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                const text = await resp.text();
-                editor.setValue(text);
-                lastSavedCode = text;
-                dirty = false;
-                updateFileIndicator();
-                showStatus('Loaded: ' + path.split('/').pop().replace('.py', ''), 'ready');
-            } catch (err) {
-                log('Error loading example: ' + err.message);
-            }
-        }
-
-        exampleSelect.addEventListener('change', () => {
-            if (exampleSelect.value) {
-                if (!checkUnsaved()) { exampleSelect.value = ''; return; }
-                if (tickRunning) stopCode();
-                clearConsole();
-                loadExample(exampleSelect.value);
-                currentFileName = null;
-                exampleSelect.value = '';
-            }
-        });
-
-        async function fetchModuleSources() {
-            const sources = {};
-            const bust = '?t=' + Date.now();
-            for (const [dest, src] of Object.entries(MODULE_FILES)) {
-                const resp = await fetch(src + bust);
-                if (!resp.ok) throw new Error(`Failed to load ${src}: ${resp.status}`);
-                sources[dest] = await resp.text();
-            }
-            return sources;
-        }
-
-        async function initWorker() {
-            worker = new Worker('worker.js?t=' + Date.now());
-
-            function sendTick() {
-                if (!tickRunning) return;
-                worker.postMessage({ type: 'tick' });
-            }
-
-            worker.onmessage = function (e) {
-                const { type, text, message, traceback } = e.data;
-
-                switch (type) {
-                    case 'status':
-                        showStatus(text);
-                        break;
-
-                    case 'ready':
-                        workerReady = true;
-                        worker.postMessage({
-                            type: 'init_canvas',
-                            width: canvas.width,
-                            height: canvas.height,
-                        });
-                        showStatus('Ready', 'ready');
-                        runBtn.disabled = false;
-                        break;
-
-                    case 'frame':
-                        const imageData = e.data.imageData;
-                        const frameCtx = canvas.getContext('2d');
-                        frameCtx.putImageData(imageData, 0, 0);
-                        if (tickRunning) {
-                            requestAnimationFrame(sendTick);
-                        }
-                        break;
-
-                    case 'tick_start':
-                        showStatus('Running', 'running');
-                        runBtn.disabled = true;
-                        stopBtn.disabled = false;
-                        tickRunning = true;
-                        requestAnimationFrame(sendTick);
-                        break;
-
-                    case 'running':
-                        showStatus('Running', 'running');
-                        runBtn.disabled = true;
-                        stopBtn.disabled = false;
-                        break;
-
-                    case 'done':
-                        showStatus('Finished', 'ready');
-                        runBtn.disabled = false;
-                        stopBtn.disabled = true;
-                        tickRunning = false;
-                        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-                        break;
-
-                    case 'error':
-                        log('Error: ' + message);
-                        if (traceback) log(traceback);
-                        showStatus('Error', 'error');
-                        runBtn.disabled = false;
-                        stopBtn.disabled = true;
-                        tickRunning = false;
-                        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-                        break;
-
-                    case 'stdout':
-                        log(text);
-                        break;
-                }
-            };
-
-            worker.onerror = function (err) {
-                log('Worker error: ' + err.message);
-                showStatus('Worker error', 'error');
-            };
-
-            showStatus('Loading modules...');
-            const moduleSources = await fetchModuleSources();
-            worker.postMessage({ type: 'init', moduleSources });
-        }
-
-        function runCode() {
-            if (!workerReady) return;
-            const code = editor.getValue();
-            clearConsole();
-            worker.postMessage({ type: 'run', code });
-            canvas.focus();
-        }
-
-        function stopCode() {
-            tickRunning = false;
-            worker.postMessage({ type: 'stop' });
-            showStatus('Stopping...', 'error');
-        }
-
-        runBtn.addEventListener('click', runCode);
-        stopBtn.addEventListener('click', stopCode);
-
-        const instrBtn = document.getElementById('instructions-btn');
-        const readmeOverlay = document.getElementById('readme-overlay');
-        const closeReadme = document.getElementById('close-readme');
-        const readmeBody = document.getElementById('readme-body');
-
-        instrBtn.addEventListener('click', async () => {
-            if (!readmeBody.dataset.loaded) {
-                try {
-                    const resp = await fetch('INSTRUCTIONS.md?t=' + Date.now());
-                    const md = await resp.text();
-                    readmeBody.innerHTML = marked.parse(md);
-                    readmeBody.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(h => {
-                        const id = h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                        h.id = id;
-                    });
-                    readmeBody.addEventListener('click', (e) => {
-                        const link = e.target.closest('a');
-                        if (!link) return;
-                        const href = link.getAttribute('href');
-                        if (href && href.startsWith('#')) {
-                            e.preventDefault();
-                            const target = document.getElementById(href.slice(1));
-                            if (target) {
-                                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            }
-                        } else if (href) {
-                            link.target = '_blank';
-                            link.rel = 'noopener noreferrer';
-                        }
-                    });
-                    readmeBody.dataset.loaded = '1';
-                } catch (err) {
-                    readmeBody.textContent = 'Failed to load README: ' + err.message;
-                }
-            }
-            readmeOverlay.classList.remove('hidden');
-        });
-
-        closeReadme.addEventListener('click', () => {
-            readmeOverlay.classList.add('hidden');
-        });
-
-        readmeOverlay.addEventListener('click', (e) => {
-            if (e.target === readmeOverlay || e.target.classList.contains('overlay-backdrop')) {
-                readmeOverlay.classList.add('hidden');
-            }
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !readmeOverlay.classList.contains('hidden')) {
-                readmeOverlay.classList.add('hidden');
-            }
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 'Enter') {
-                e.preventDefault();
-                runCode();
-                return;
-            }
-            if (workerReady && tickRunning && GAME_KEYS.has(e.key)) {
-                e.preventDefault();
-                worker.postMessage({ type: 'keydown', key: e.key });
-            }
-        });
-
-        document.addEventListener('keyup', (e) => {
-            if (workerReady && tickRunning && GAME_KEYS.has(e.key)) {
-                e.preventDefault();
-                worker.postMessage({ type: 'keyup', key: e.key });
-            }
-        });
-
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const x = (e.clientX - rect.left) * scaleX;
-            const y = (e.clientY - rect.top) * scaleY;
-            worker.postMessage({ type: 'click', x, y, button: e.button });
-        });
-
-        initWorker();
-    </script>
+    <script type="module" src="editor.js"></script>
     <footer>
         <a href="https://github.com/thebillington/tphysics" target="_blank" rel="noopener noreferrer"><span class="repo">tphysics</span></a> is an open source game engine built and maintained by <a href="https://github.com/thebillington" target="_blank" rel="noopener noreferrer">thebillington</a> &middot; <a href="/for-teachers/">For teachers</a> &middot; <a href="https://github.com/sponsors/thebillington" target="_blank" rel="noopener noreferrer" class="sponsor">Sponsor this project</a>
     </footer>

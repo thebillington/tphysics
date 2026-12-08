@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>tphysics sync smoke</title>
+    <link rel="stylesheet" href="../web/vendor/codemirror/codemirror.min.css">
+    <link rel="stylesheet" href="../web/vendor/codemirror/dracula.min.css">
+    <link rel="stylesheet" href="../web/style.css">
+    <link rel="stylesheet" href="../web/css/dialog.css">
+    <link rel="stylesheet" href="../web/css/sync.css">
+    <link rel="stylesheet" href="../web/css/commit.css">
+    <link rel="stylesheet" href="../web/css/conflict.css">
+    <link rel="stylesheet" href="../web/css/program-list.css">
+</head>
+<body>
+    <span id="sync-status"></span>
+    <span id="sync-notice" hidden></span>
+    <div id="connect-panel"></div>
+    <div id="commit-root"></div>
+
+    <script type="module">
+        import { mountCommit } from '../web/js/ui/commit.js';
+        import { mountConnect } from '../web/js/ui/connect.js';
+        import { mountStatus } from '../web/js/ui/status.js';
+
+        const report = {
+            paths: [
+                {
+                    path: 'main.py',
+                    status: 'modified',
+                    before: 'print(1)\n',
+                    after: 'print(2)\n',
+                },
+            ],
+            count: 1,
+            conflicts: [],
+            pulled: [],
+            unverified: false,
+            headSha: 'abc',
+        };
+
+        const sync = {
+            status: 'connected',
+            identity: { login: 'octocat' },
+            workspace: { owner: 'octocat', repo: 'tphysics-workspace', branch: 'main' },
+            error: null,
+            committing: false,
+            onStatus: () => () => {},
+            subscribe: () => () => {},
+            beginSignIn: async () => {},
+            cancelSignIn: () => {},
+            connect: async () => {},
+            createWorkspace: async () => {},
+            disconnect: async () => {},
+            dirty: async () => ({ paths: report.paths, count: 1 }),
+            previewCommit: async () => report,
+            commit: async (options) => ({ sha: 'abc', message: options.message }),
+        };
+
+        mountStatus(document.getElementById('sync-status'), sync);
+        mountConnect(document.getElementById('connect-panel'), sync);
+        const dialog = mountCommit(document.getElementById('commit-root'), sync, {});
+
+        try {
+            void dialog.open('demo');
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            const overlay = document.querySelector('.commit-overlay');
+            const title = document.querySelector('.commit-header h2');
+            const diff = document.querySelector('.commit-diff-panel');
+            if (
+                overlay &&
+                !overlay.classList.contains('hidden') &&
+                title &&
+                title.textContent.includes('Commit') &&
+                diff
+            ) {
+                document.body.dataset.smoke = 'ok';
+            } else {
+                document.body.dataset.smoke = 'missing';
+            }
+        } catch (error) {
+            document.body.dataset.smoke = 'error:' + error.message;
+        }
+    </script>
+</body>
+</html>

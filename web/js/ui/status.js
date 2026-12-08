@@ -8,10 +8,10 @@
  * All text is set with `textContent`: the login name comes from the GitHub API.
  */
 
-import { CONFIG } from '../config.js';
+import { CONFIG, githubConfigured, showSyncControl } from '../config.js';
 
 /** Event the page listens for to open the Your work dialog. */
-const OPEN_EVENT = 'pydle:open-sync';
+const OPEN_EVENT = 'tphysics:open-sync';
 
 /**
  * Subscribe to sync status changes when the implementation offers it.
@@ -137,12 +137,17 @@ export function mountStatus(element, sync) {
      * @returns {HTMLElement | null}
      */
     function build() {
-        if (!CONFIG || !CONFIG.clientId) {
-            return null;
-        }
-
         const status = typeof sync?.status === 'string' ? sync.status : 'signed-out';
         const login = typeof sync?.identity?.login === 'string' ? sync.identity.login : '';
+        if (
+            !showSyncControl({
+                configured: githubConfigured(CONFIG),
+                status,
+                hasIdentity: Boolean(sync?.identity),
+            })
+        ) {
+            return null;
+        }
 
         switch (status) {
             case 'connecting':
@@ -151,20 +156,20 @@ export function mountStatus(element, sync) {
                 return control(
                     login ? `Signed in as ${login}` : 'Signed in to GitHub',
                     login
-                        ? `Signed in to GitHub as ${login}. Open Your work.`
-                        : 'Signed in to GitHub. Open Your work.',
+                        ? `Signed in to GitHub as ${login}. Open GitHub.`
+                        : 'Signed in to GitHub. Open GitHub.',
                     false,
                 );
             case 'offline':
                 return control(
                     'Offline. Saved on this device.',
-                    'Offline. Your work is saved on this device. Open Your work to see the GitHub connection.',
+                    'Offline. Your work is saved on this device. Open GitHub to see the connection.',
                     false,
                 );
             case 'error':
                 return control(
                     'Not connected. Your work is safe.',
-                    'Not connected. Your work is saved on this device. Open Your work to try signing in again.',
+                    'Not connected. Your work is saved on this device. Open GitHub to try signing in again.',
                     false,
                 );
             case 'signed-out':
@@ -184,7 +189,7 @@ export function mountStatus(element, sync) {
 
         const status = typeof sync?.status === 'string' ? sync.status : 'signed-out';
         const login = typeof sync?.identity?.login === 'string' ? sync.identity.login : '';
-        const signature = `${status}|${login}|${Boolean(CONFIG && CONFIG.clientId)}`;
+        const signature = `${status}|${login}|${githubConfigured(CONFIG)}|${Boolean(sync?.identity)}`;
         if (signature === lastSignature) {
             return;
         }

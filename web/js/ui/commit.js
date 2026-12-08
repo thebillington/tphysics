@@ -267,7 +267,7 @@ export function mountCommit(root, sync, handlers = {}) {
 
     const header = el('div', 'overlay-header commit-header');
     const heading = el('div', 'commit-heading');
-    const title = el('h2', '', 'Save to GitHub');
+    const title = el('h2', '', 'Commit to GitHub');
     title.id = titleId;
     const projectLine = el('p', 'commit-project', '');
     projectLine.id = projectId;
@@ -360,8 +360,8 @@ export function mountCommit(root, sync, handlers = {}) {
      * @param {number} count
      * @returns {string}
      */
-    function submitLabel(count) {
-        return count === 1 ? 'Save 1 file' : `Save ${count} files`;
+    function submitLabel() {
+        return 'Commit';
     }
 
     function readyToSubmit() {
@@ -437,7 +437,7 @@ export function mountCommit(root, sync, handlers = {}) {
      * @returns {HTMLElement}
      */
     function projectName() {
-        return el('code', 'commit-project-name', state.project || 'this project');
+        return el('code', 'commit-project-name', state.project || 'this program');
     }
 
     /**
@@ -490,7 +490,7 @@ export function mountCommit(root, sync, handlers = {}) {
             }
             note.textContent = '';
             note.append(
-                aroundProjectName('Still checking ', '. A project with many files takes a moment.'),
+                aroundProjectName('Still checking ', '. A large program takes a moment.'),
             );
         }, 7000);
 
@@ -838,7 +838,7 @@ export function mountCommit(root, sync, handlers = {}) {
         // destructive action.
         const guard = el('p', 'commit-guard');
         guard.append(
-            aroundProjectName('', ' has changes that are not in GitHub yet. Save them before you go, or '),
+            aroundProjectName('', ' has changes that are not in GitHub yet. Commit them before you go, or '),
         );
         const leave = el('button', 'commit-guard-link', 'leave without committing');
         leave.type = 'button';
@@ -940,14 +940,35 @@ export function mountCommit(root, sync, handlers = {}) {
     }
 
     /**
+     * Ask the conflict dialog, making the commit dialog inert underneath it.
+     *
+     * The conflict dialog is a child of this root, so two aria-modal siblings
+     * never exist. Focus is moved by `open()` before the inert flag goes on:
+     * Chrome refuses to hide a subtree that still contains the focused node.
+     *
+     * @param {string} project
+     * @param {Array<object>} conflicts
+     * @returns {Promise<Record<string, 'local' | 'remote'> | null>}
+     */
+    async function askConflicts(project, conflicts) {
+        const dialog = ensureConflictDialog();
+        const answer = dialog.open({ project, conflicts });
+        content.inert = true;
+        content.setAttribute('aria-hidden', 'true');
+        try {
+            return await answer;
+        } finally {
+            content.inert = false;
+            content.removeAttribute('aria-hidden');
+        }
+    }
+
+    /**
      * Settle the conflicts, then re-read so the list reflects the decision.
      */
     async function settleConflicts() {
         const project = state.project;
-        const resolutions = await ensureConflictDialog().open({
-            project,
-            conflicts: state.conflicts,
-        });
+        const resolutions = await askConflicts(project, state.conflicts);
 
         if (resolutions === null || !state.open || state.project !== project) {
             return;
@@ -1018,7 +1039,14 @@ export function mountCommit(root, sync, handlers = {}) {
         diffPanel = el('section', 'commit-diff-panel');
         diffPanel.setAttribute('role', 'region');
 
-        main.append(filesPanel, diffPanel);
+        // A tphysics program is one file, so the file picker is noise: show the
+        // whole-file diff as the dialog's single working surface.
+        if (state.paths.length === 1) {
+            main.classList.add('commit-main-single');
+            main.append(diffPanel);
+        } else {
+            main.append(filesPanel, diffPanel);
+        }
         body.append(main);
 
         /* What a commit is, as a disclosure rather than an icon. It answers the
@@ -1030,7 +1058,7 @@ export function mountCommit(root, sync, handlers = {}) {
             el(
                 'p',
                 'commit-help-text',
-                'A commit copies the ticked files into your GitHub repository, with the message you write. It becomes a version you can return to later.',
+                'A commit copies this program into your GitHub repository, with the message you write. You can see every commit on GitHub.',
             ),
             el(
                 'p',
@@ -1040,7 +1068,7 @@ export function mountCommit(root, sync, handlers = {}) {
             el(
                 'p',
                 'commit-help-text',
-                'Unticked files stay on this device. You can commit again later for the rest.',
+                'If this program has never been committed, this is the first version in the repository.',
             ),
         );
         help.append(helpSummary, helpBody);
@@ -1072,7 +1100,7 @@ export function mountCommit(root, sync, handlers = {}) {
             ),
         );
 
-        submitBtn = button(submitLabel(state.selected.size), 'primary', () => {
+        submitBtn = button(submitLabel(), 'primary', () => {
             void submit();
         });
 
@@ -1240,8 +1268,9 @@ export function mountCommit(root, sync, handlers = {}) {
         state.phase = state.paths.length === 0 ? 'clean' : 'ready';
         render();
 
-        if (state.phase === 'ready' && messageInput) {
-            messageInput.focus({ preventScroll: true });
+        if (state.phase === 'ready') {
+            title.tabIndex = -1;
+            title.focus({ preventScroll: true });
         } else {
             focusFirstAction();
         }
@@ -1270,7 +1299,7 @@ export function mountCommit(root, sync, handlers = {}) {
             return conflictDialog;
         }
         conflictHost = el('div', 'conflict-root');
-        document.body.appendChild(conflictHost);
+        root.appendChild(conflictHost);
         conflictDialog = mountConflict(conflictHost, {});
         return conflictDialog;
     }
@@ -1322,8 +1351,7 @@ export function mountCommit(root, sync, handlers = {}) {
                 state.error = null;
                 render();
 
-                const dialog = ensureConflictDialog();
-                const resolutions = await dialog.open({ project, conflicts });
+                const resolutions = await askConflicts(project, conflicts);
 
                 if (!state.open) {
                     return;

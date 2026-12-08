@@ -1,0 +1,661 @@
+/*
+ * Your work: the toolbar control, its indicator, and the dialog that explains
+ * the connection and lists the projects kept on this device.
+ *
+ * Colours, radii and font stacks come from style.css so this reads as part of
+ * the same tool rather than a separate widget. The spacing and type values
+ * below are the dialog's own scale, used everywhere in this file: 4 / 8 / 12 /
+ * 16 / 24px, and 18 / 15 / 13.5 / 12px type.
+ */
+
+/* Toolbar control --------------------------------------------------------- */
+
+.btn-sync {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.btn-sync:hover {
+    border-color: var(--text-secondary);
+}
+
+.btn-sync svg {
+    flex-shrink: 0;
+    opacity: 0.85;
+}
+
+.sync-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* A `hidden` attribute loses to the display above, so make it explicit. */
+.sync-status[hidden] {
+    display: none;
+}
+
+/* The connection is a quiet button, not a competing primary action. A hairline
+   and a normal text colour are enough to read it as something to press. */
+.sync-connect {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 260px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.sync-connect:hover {
+    border-color: var(--text-secondary);
+    background: var(--bg-tertiary);
+}
+
+.sync-connect:focus-visible {
+    outline: 2px solid var(--accent-green);
+    outline-offset: 2px;
+}
+
+.sync-connect .sync-status-label {
+    min-width: 0;
+}
+
+/* The moment between pressing sign in and GitHub answering: present, but not
+   something to press. */
+.sync-status-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.sync-status-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--text-secondary);
+}
+
+.sync-status-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sync-status[data-state='signed-out'] .sync-status-dot {
+    background: transparent;
+    border: 1px solid var(--border);
+}
+
+/* The hollow "not connected" dot needs a little more contrast than a hairline
+   against the button background. */
+.sync-status[data-state='signed-out'] .sync-connect .sync-status-dot {
+    border-color: var(--text-secondary);
+}
+
+.sync-status[data-state='connecting'] .sync-status-dot {
+    background: var(--accent-yellow);
+}
+
+.sync-status[data-state='connected'] .sync-status-dot {
+    background: var(--accent-green);
+}
+
+.sync-status[data-state='offline'] .sync-status-dot {
+    background: var(--accent-yellow);
+}
+
+.sync-status[data-state='error'] .sync-status-dot {
+    background: var(--accent-red);
+}
+
+.sync-status[data-state='connected'] .sync-status-label {
+    color: var(--text-primary);
+}
+
+.sync-status[data-state='error'] .sync-status-label {
+    color: var(--accent-red);
+}
+
+/* Dialog ------------------------------------------------------------------ */
+
+.sync-overlay .overlay-content {
+    width: calc(100vw - 32px);
+    max-width: 680px;
+    max-height: 86vh;
+}
+
+.sync-overlay .overlay-header {
+    padding: 18px 28px;
+}
+
+.sync-overlay .overlay-header h2 {
+    font-size: 19px;
+    letter-spacing: -0.01em;
+}
+
+/* The scrolling region. Sections own their own padding so the hairline
+   divider can run from edge to edge. */
+.sync-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.sync-section {
+    padding: 24px 28px;
+}
+
+.sync-section + .sync-section {
+    border-top: 1px solid var(--border);
+}
+
+/* Quiet section label: smaller and warmer than the dialog title, so the two
+   never compete. */
+.sync-section-label {
+    margin-bottom: 14px;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+/* Panel type scale -------------------------------------------------------- */
+
+.sync-panel,
+.sync-projects {
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text-primary);
+}
+
+.sync-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sync-panel:focus {
+    outline: none;
+}
+
+.sync-lede {
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--text-primary);
+}
+
+.sync-text {
+    color: var(--text-secondary);
+}
+
+.sync-meta {
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.sync-error {
+    color: var(--accent-red);
+}
+
+.sync-small {
+    font-size: 12px;
+}
+
+/* Actions ----------------------------------------------------------------- */
+
+.sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.sync-actions-between {
+    justify-content: space-between;
+}
+
+.sync-actions-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sync-actions + .sync-meta {
+    margin-top: -6px;
+}
+
+/* Buttons ----------------------------------------------------------------- */
+
+.sync-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 7px 16px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.sync-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.sync-btn-primary {
+    background: var(--accent-green);
+    border-color: var(--accent-green);
+    color: var(--bg-primary);
+}
+
+.sync-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+}
+
+.sync-btn-quiet {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-primary);
+}
+
+.sync-btn-quiet:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+}
+
+.sync-btn-danger {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-secondary);
+}
+
+.sync-btn-danger:hover:not(:disabled) {
+    background: var(--accent-red);
+    border-color: var(--accent-red);
+    color: #ffffff;
+}
+
+.sync-btn-small {
+    min-height: 28px;
+    padding: 4px 12px;
+    font-size: 12px;
+}
+
+.sync-btn:focus-visible,
+.sync-details summary:focus-visible {
+    outline: 2px solid var(--accent-green);
+    outline-offset: 2px;
+}
+
+/* The code ---------------------------------------------------------------- */
+
+.sync-code-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.sync-code {
+    display: inline-block;
+    padding: 12px 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    line-height: 1.15;
+    user-select: all;
+}
+
+.sync-countdown {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.sync-waiting {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* A single small pulse, so "waiting" reads as present without shouting. */
+.sync-waiting::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-yellow);
+}
+
+.sync-copy-message {
+    margin-top: -6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.sync-copy-message:empty {
+    display: none;
+}
+
+/* Connected: the repository as a heading, not a text field. */
+
+.sync-repo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px 0 2px 0;
+}
+
+.sync-repo-name {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.sync-repo-account {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.sync-note {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-tertiary);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-primary);
+}
+
+.sync-note-error {
+    padding: 2px 0 2px 14px;
+    border: 0;
+    border-left: 2px solid var(--accent-red);
+    border-radius: 0;
+    background: transparent;
+    font-size: 13.5px;
+    color: var(--text-primary);
+}
+
+/* Quiet confirmation of a catch-up after sign-in, above the sections. */
+.sync-pull-note {
+    margin: 16px 28px 0;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-tertiary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.sync-pull-note[hidden] {
+    display: none;
+}
+
+.sync-pull-note-ok {
+    border-left: 2px solid var(--accent-green);
+}
+
+.sync-pull-note-warn {
+    border-left: 2px solid var(--accent-yellow);
+}
+
+/* Disclosure -------------------------------------------------------------- */
+
+.sync-details {
+    /* No hairline: a divider here reads as a third section, because the section
+       labels above are also small uppercase text. The disclosure belongs to the
+       GitHub block, so it only needs breathing room. */
+    padding-top: 10px;
+    margin-top: 2px;
+}
+
+.sync-details summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    user-select: none;
+}
+
+.sync-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.sync-details summary::before {
+    content: '+';
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-secondary);
+}
+
+.sync-details[open] summary::before {
+    content: '\2212';
+}
+
+.sync-details summary:hover {
+    color: var(--text-primary);
+}
+
+.sync-details[open] summary {
+    color: var(--text-primary);
+}
+
+.sync-details-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 0 0 22px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.sync-details-body strong {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.sync-details-body code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--bg-tertiary);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-primary);
+}
+
+.sync-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding-left: 1.2em;
+    list-style: decimal;
+}
+
+/* Project list ------------------------------------------------------------ */
+
+.sync-project-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+}
+
+.sync-project {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 11px 0;
+}
+
+.sync-project + .sync-project {
+    border-top: 1px solid var(--border);
+}
+
+.sync-project-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.sync-project-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-primary);
+}
+
+.sync-project-state {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.sync-project-state-ok {
+    color: var(--accent-green);
+}
+
+.sync-project-state-busy {
+    color: var(--accent-yellow);
+}
+
+.sync-project-state-local {
+    color: var(--text-secondary);
+}
+
+.sync-project-state-error {
+    color: var(--accent-red);
+}
+
+.sync-project-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+}
+
+.sync-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.sync-empty-text {
+    font-size: 13.5px;
+    color: var(--text-primary);
+}
+
+@media (max-width: 560px) {
+    .sync-overlay .overlay-header,
+    .sync-section {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+
+    .sync-project {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .sync-code {
+        font-size: 22px;
+        letter-spacing: 0.12em;
+    }
+
+    .sync-pull-note {
+        margin-left: 18px;
+        margin-right: 18px;
+    }
+}
+
+/* Anything in flight: one calm state with a spinner, instead of the panel
+   flickering through intermediate statuses while a request is outstanding. */
+.sync-working {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0 10px;
+}
+
+.sync-working-text {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.sync-spinner {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent-green);
+    animation: sync-spin 0.8s linear infinite;
+}
+
+@keyframes sync-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sync-spinner {
+        animation-duration: 2.4s;
+    }
+}

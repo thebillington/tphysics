@@ -672,9 +672,16 @@ export function createSync({ onChange } = {}) {
                 if (syncError.kind === 'auth') {
                     throw syncError;
                 }
-                // A network problem here should not sign the user out, and
-                // should not discard the workspace we loaded optimistically.
-                // The outer catch reports `offline` when both survive.
+                if (syncError.kind === 'config') {
+                    // The repository exists but is not ours. Do not keep a
+                    // remembered workspace pointing at it.
+                    workspace = null;
+                    await clearWorkspace();
+                }
+                // A network or rate-limit problem here should not sign the user
+                // out, and should not discard the workspace we loaded
+                // optimistically. The outer catch reports `offline` when both
+                // survive.
             }
 
             setStatus('connected');

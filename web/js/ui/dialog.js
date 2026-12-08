@@ -3,7 +3,7 @@
  *
  * The browser's own alert/confirm/prompt are unavailable inside some embeds,
  * cannot be themed and cannot be styled. These three functions replace them
- * with one small overlay built from the same tokens as the rest of pydle.
+ * with one small overlay built from the same tokens as the rest of tphysics.
  *
  *   promptText({ title, label, value, confirmLabel, hint, validate })
  *       -> Promise<string | null>   null when cancelled
@@ -140,6 +140,7 @@ function createShell({
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = ++sequence;
 
+    const beneath = [...document.querySelectorAll('.overlay:not(.hidden), .commit-overlay:not(.hidden)')];
     const overlay = el('div', 'dialog-overlay');
     const backdrop = el('div', 'dialog-backdrop');
     const panel = el('div', 'dialog-panel');
@@ -194,6 +195,10 @@ function createShell({
         closed = true;
         document.removeEventListener('keydown', onKeydown, true);
         overlay.remove();
+        for (const node of beneath) {
+            node.inert = false;
+            node.removeAttribute('aria-hidden');
+        }
 
         const back = previous && previous.isConnected ? previous : null;
         if (back && typeof back.focus === 'function') {
@@ -301,6 +306,14 @@ function createShell({
             }
         } else {
             panel.focus({ preventScroll: true });
+        }
+
+        // A second dialog must not leave the one beneath it looking modal. Mark
+        // it inert only after focus has moved, or Chrome refuses to hide a
+        // subtree that still contains the focused node.
+        for (const node of beneath) {
+            node.inert = true;
+            node.setAttribute('aria-hidden', 'true');
         }
     });
 }

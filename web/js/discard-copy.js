@@ -48,7 +48,7 @@ function plural(count, one, many) {
  * }} [input]
  * @returns {{ title: string, message: string, paths: string[], removed: string[], restored: string[] }}
  */
-export function discardCopy({ paths = [], conflicts = [], subject = '' } = {}) {
+export function discardCopy({ paths = [], conflicts = [], subject = '', noun = 'file' } = {}) {
     const blocked = new Set(
         (Array.isArray(conflicts) ? conflicts : [])
             .map(normalise)
@@ -67,25 +67,24 @@ export function discardCopy({ paths = [], conflicts = [], subject = '' } = {}) {
     const all = entries.map((entry) => entry.path);
     const listed = all.slice(0, 6).join(', ') + (all.length > 6 ? ', and more' : '');
     const name = typeof subject === 'string' && subject !== '' ? subject : '';
+    const thing = (count) => plural(count, `1 ${noun}`, `${count} ${noun}s`);
 
     let what;
     if (removed.length === 0) {
         what =
-            plural(restored.length, '1 file goes back to', restored.length + ' files go back to') +
-            ' the version in GitHub: ' +
-            listed;
+            thing(restored.length) + ' goes back to the version in GitHub: ' + listed;
     } else if (restored.length === 0) {
         what =
-            plural(removed.length, '1 file is', removed.length + ' files are') +
-            ' not in GitHub, so ' +
+            thing(removed.length) +
+            ' is not in GitHub, so ' +
             plural(removed.length, 'it will be removed', 'they will be removed') +
             ': ' +
             listed;
     } else {
         what =
-            plural(restored.length, '1 file goes back to', restored.length + ' files go back to') +
-            ' the version in GitHub and ' +
-            nowRemoved(removed.length) +
+            thing(restored.length) +
+            ' goes back to the version in GitHub and ' +
+            removedPhrase(removed.length) +
             ': ' +
             listed;
     }
@@ -95,8 +94,8 @@ export function discardCopy({ paths = [], conflicts = [], subject = '' } = {}) {
         blocked.size === 0
             ? ''
             : '\n\n' +
-              plural(blocked.size, '1 file was', blocked.size + ' files were') +
-              ' also changed in GitHub, and ' +
+              thing(blocked.size) +
+              ' was also changed in GitHub, and ' +
               plural(blocked.size, 'is', 'are') +
               ' left alone.';
 
@@ -121,7 +120,7 @@ export function discardCopy({ paths = [], conflicts = [], subject = '' } = {}) {
  * @param {number} count
  * @returns {string}
  */
-function nowRemoved(count) {
+function removedPhrase(count) {
     return plural(count, '1 file is', count + ' files are') +
         ' not in GitHub, so ' +
         plural(count, 'it will be removed', 'they will be removed');

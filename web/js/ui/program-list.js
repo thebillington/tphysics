@@ -1,10 +1,10 @@
 /**
- * The drawings list.
+ * The saved-programs list in the Open dialog.
  *
- * Presentational only, like `projects.js`: the page supplies the list and the
- * actions, so this module never reads the vault itself. Each row shows a
- * drawing's name and when it was last saved, with one action to open it and one
- * to delete it.
+ * Presentational only: the page supplies the list and the actions, so this module
+ * never reads the vault or GitHub. Each row shows a program's name and when it
+ * was last saved, with one action to open it and one to delete it. A manual
+ * Check GitHub action sits at the bottom once the GitHub layer is available.
  *
  * Names and dates are written with `textContent`. A failed action is reported
  * in the list rather than thrown into the page.
@@ -27,7 +27,6 @@ function el(tag, className, text) {
     return node;
 }
 
-/** One formatter for the whole page: the same drawing always reads the same. */
 const WHEN = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
@@ -37,7 +36,7 @@ const WHEN = new Intl.DateTimeFormat('en-GB', {
 });
 
 /**
- * When a drawing was last saved, in words.
+ * When a program was last saved, in words.
  *
  * @param {number} updatedAt Milliseconds since the epoch, or 0 when unknown.
  * @returns {string}
@@ -54,7 +53,7 @@ export function formatWhen(updatedAt) {
 }
 
 /**
- * Mount the drawings list.
+ * Mount the saved-programs list.
  *
  * @param {HTMLElement} element Container supplied by the caller. It is emptied.
  * @param {{
@@ -62,37 +61,43 @@ export function formatWhen(updatedAt) {
  *   getCurrent?: () => string | null,
  *   onOpen?: (name: string) => unknown,
  *   onDelete?: (name: string) => unknown,
+ *   onCheck?: (() => Promise<unknown>) | null,
  * }} options
- * @returns {{ refresh: () => Promise<void>, setCurrent: () => void, destroy: () => void }}
+ * @returns {{
+ *   refresh: () => Promise<void>,
+ *   setCurrent: () => void,
+ *   setNotice: (text: string) => void,
+ *   setConflicted: (names: string[]) => void,
+ *   setBusy: (text: string) => void,
+ *   setCheck: (action: (() => Promise<unknown>) | null) => void,
+ *   destroy: () => void,
+ * }}
  */
-export function mountDrawings(element, options = {}) {
+export function mountProgramList(element, options = {}) {
     if (!element) {
-        throw new TypeError('mountDrawings needs a container element.');
+        throw new TypeError('mountProgramList needs a container element.');
     }
 
     const list = typeof options.list === 'function' ? options.list : null;
     const getCurrent = typeof options.getCurrent === 'function' ? options.getCurrent : () => null;
     const onOpen = typeof options.onOpen === 'function' ? options.onOpen : null;
     const onDelete = typeof options.onDelete === 'function' ? options.onDelete : null;
+    let checkAction = typeof options.onCheck === 'function' ? options.onCheck : null;
 
     /** @type {Array<{ name: string, updatedAt: number }>} */
-    let drawings = [];
+    let programs = [];
     let loading = false;
     let error = '';
+    let notice = '';
+    let busyText = '';
     let token = 0;
     let destroyed = false;
     const busy = new Set();
+    const conflicted = new Set();
 
-    const root = document.createElement('div');
-    root.className = 'drawings-list';
+    const root = el('div', 'programs-list');
     element.replaceChildren(root);
 
-    /**
-     * Run an action, letting a rejection become a quiet line in the list.
-     *
-     * @param {(() => unknown) | null} action
-     * @param {string} failure
-     */
     function run(action, failure) {
         if (!action) {
             return;
@@ -115,48 +120,57 @@ export function mountDrawings(element, options = {}) {
     }
 
     /**
-     * @param {{ name: string, updatedAt: number }} drawing
+     * @param {{ name: string, updatedAt: number }} program
      * @returns {HTMLLIElement}
      */
-    function renderRow(drawing) {
-        const row = el('li', 'drawing-item');
-        const isCurrent = drawing.name === getCurrent();
+    function renderRow(program) {
+        const row = el('li', 'program-item');
+        const isCurrent = program.name === getCurrent();
         row.classList.toggle('is-current', isCurrent);
+        row.classList.toggle('needs-decision', conflicted.has(program.name));
 
-        const open = el('button', 'drawing-open');
+        const open = el('button', 'program-open');
         open.type = 'button';
-        open.title = 'Open ' + drawing.name;
+        open.title = 'Open ' + program.name;
         if (isCurrent) {
             open.setAttribute('aria-current', 'true');
         }
-        open.append(
-            el('span', 'drawing-name', drawing.name),
-            el('span', 'drawing-when', formatWhen(drawing.updatedAt)),
-        );
+
+        const meta = el('span', 'program-when', formatWhen(program.updatedAt));
+        if (conflicted.has(program.name)) {
+            meta.textContent = 'Changed in two places \u2014 open it and commit to decide';
+        }
+        open.append(el('span', 'program-name', program.name), meta);
         open.addEventListener('click', () => {
-            run(onOpen && (() => onOpen(drawing.name)), 'That drawing could not be opened.');
+            run(onOpen && (() => onOpen(program.name)), 'That program could not be opened.');
         });
 
-        const remove = el('button', 'drawing-delete', busy.has(drawing.name) ? 'Deleting...' : 'Delete');
+        const remove = el(
+            'button',
+            'program-delete',
+            busy.has(program.name) ? 'Deleting...' : 'Delete',
+        );
         remove.type = 'button';
-        remove.disabled = busy.has(drawing.name);
-        remove.setAttribute('aria-label', 'Delete ' + drawing.name);
-        remove.title = 'Delete ' + drawing.name;
+        remove.disabled = busy.has(program.name);
+        remove.setAttribute('aria-label', 'Delete ' + program.name);
+        remove.title = 'Delete ' + program.name;
         remove.addEventListener('click', async () => {
-            if (!onDelete || busy.has(drawing.name)) {
+            if (!onDelete || busy.has(program.name)) {
                 return;
             }
-            busy.add(drawing.name);
+            busy.add(program.name);
             error = '';
             render();
             try {
-                await onDelete(drawing.name);
-            } catch {
+                await onDelete(program.name);
+            } catch (failure) {
                 if (!destroyed) {
-                    error = '“' + drawing.name + '” could not be deleted. Try again.';
+                    error =
+                        (failure && typeof failure.message === 'string' && failure.message) ||
+                        '\u201c' + program.name + '\u201d could not be deleted. Try again.';
                 }
             } finally {
-                busy.delete(drawing.name);
+                busy.delete(program.name);
                 if (!destroyed) {
                     await refresh();
                 }
@@ -175,38 +189,67 @@ export function mountDrawings(element, options = {}) {
         root.replaceChildren();
 
         if (error !== '') {
-            const note = el('p', 'drawings-error', error);
+            const note = el('p', 'programs-error', error);
             note.setAttribute('role', 'alert');
             root.append(note);
         }
 
+        if (notice !== '') {
+            const note = el('p', 'programs-notice', notice);
+            note.setAttribute('role', 'status');
+            note.setAttribute('aria-live', 'polite');
+            root.append(note);
+        }
+
         if (loading) {
-            const note = el('p', 'drawings-empty', 'Loading drawings...');
+            const note = el('p', 'programs-empty', busyText || 'Loading programs...');
             note.setAttribute('aria-live', 'polite');
             root.append(note);
             return;
         }
 
-        if (drawings.length === 0) {
-            const empty = el('div', 'drawings-empty');
+        if (programs.length === 0) {
+            const empty = el('div', 'programs-empty');
             empty.append(
-                el('p', 'drawings-empty-text', 'No drawings saved yet.'),
+                el('p', 'programs-empty-text', 'No programs on this device yet.'),
                 el(
                     'p',
-                    'drawings-empty-hint',
-                    'Use Save to keep a drawing on this device, then commit it to your GitHub repository.',
+                    'programs-empty-hint',
+                    'Use Save to keep a program on this device. If you have committed programs, check the GitHub connection.',
                 ),
             );
             root.append(empty);
-            return;
+        } else {
+            const items = el('ul', 'programs-items');
+            items.setAttribute('aria-label', 'Saved programs');
+            for (const program of programs) {
+                items.append(renderRow(program));
+            }
+            root.append(items);
         }
 
-        const items = el('ul', 'drawings-items');
-        items.setAttribute('aria-label', 'Saved drawings');
-        for (const drawing of drawings) {
-            items.append(renderRow(drawing));
+        if (checkAction) {
+            const footer = el('div', 'programs-footer');
+            const check = el('button', 'programs-check', 'Check GitHub');
+            check.type = 'button';
+            check.addEventListener('click', () => {
+                check.disabled = true;
+                Promise.resolve(checkAction())
+                    .catch(() => {
+                        if (!destroyed) {
+                            error = 'Could not check GitHub just now. Your programs are safe on this device.';
+                            render();
+                        }
+                    })
+                    .finally(() => {
+                        if (!destroyed) {
+                            check.disabled = false;
+                        }
+                    });
+            });
+            footer.append(check);
+            root.append(footer);
         }
-        root.append(items);
     }
 
     async function refresh() {
@@ -231,12 +274,12 @@ export function mountDrawings(element, options = {}) {
             return;
         }
 
-        drawings = Array.isArray(next)
+        programs = Array.isArray(next)
             ? next
-                  .filter((drawing) => drawing && typeof drawing.name === 'string')
-                  .map((drawing) => ({
-                      name: drawing.name,
-                      updatedAt: Number.isFinite(drawing.updatedAt) ? drawing.updatedAt : 0,
+                  .filter((program) => program && typeof program.name === 'string')
+                  .map((program) => ({
+                      name: program.name,
+                      updatedAt: Number.isFinite(program.updatedAt) ? program.updatedAt : 0,
                   }))
             : [];
         loading = false;
@@ -247,6 +290,36 @@ export function mountDrawings(element, options = {}) {
         refresh,
         setCurrent() {
             if (!destroyed && !loading) {
+                render();
+            }
+        },
+        setNotice(text) {
+            if (!destroyed) {
+                notice = typeof text === 'string' ? text : '';
+                render();
+            }
+        },
+        setConflicted(names) {
+            if (destroyed) {
+                return;
+            }
+            conflicted.clear();
+            for (const name of Array.isArray(names) ? names : []) {
+                if (typeof name === 'string' && name !== '') {
+                    conflicted.add(name);
+                }
+            }
+            render();
+        },
+        setBusy(text) {
+            if (!destroyed) {
+                busyText = typeof text === 'string' ? text : '';
+                render();
+            }
+        },
+        setCheck(action) {
+            if (!destroyed) {
+                checkAction = typeof action === 'function' ? action : null;
                 render();
             }
         },

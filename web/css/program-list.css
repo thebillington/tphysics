@@ -1,0 +1,340 @@
+    margin: 0;
+    padding: 0;
+}
+
+.program-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px 2px 8px;
+    border-radius: 6px;
+    border-left: 2px solid transparent;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.program-item:hover {
+    background: var(--bg-tertiary);
+}
+
+.program-item + .program-item {
+    margin-top: 2px;
+}
+
+.program-item.is-current {
+    border-left-color: var(--accent-green);
+}
+
+.program-open {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+}
+
+.program-open:focus-visible {
+    outline: 2px solid var(--accent-green);
+    outline-offset: -2px;
+}
+
+.program-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.program-when {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+.program-delete {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.program-delete:hover:not(:disabled) {
+    border-color: var(--accent-red);
+    color: var(--accent-red);
+}
+
+.program-delete:focus-visible {
+    outline: 2px solid var(--accent-red);
+    outline-offset: 2px;
+}
+
+.program-delete:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.programs-empty {
+    padding: 8px 4px;
+}
+
+.programs-empty-text {
+    font-size: 13px;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.programs-empty-hint {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.programs-empty[aria-live] {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.programs-error {
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--accent-red);
+}
+
+
+/* Rows whose program was changed on this device and in GitHub. */
+.program-item.needs-decision {
+    border-left-color: var(--accent-yellow);
+}
+
+.program-item.needs-decision .program-when {
+    color: var(--accent-yellow);
+}
+
+/* Pull and conflict news, above the list. */
+.programs-notice {
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.programs-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 10px;
+}
+
+.programs-check {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.programs-check:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+}
+
+.programs-check:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+}
+
+/* Old localStorage saves that could not be imported yet. */
+.legacy-saves {
+    flex-shrink: 0;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    max-height: 40%;
+    overflow-y: auto;
+}
+
+.legacy-saves[hidden] {
+    display: none;
+}
+
+.legacy-heading {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.legacy-note {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+}
+
+.legacy-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.legacy-open {
+    flex: 1;
+    text-align: left;
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.legacy-open:hover {
+    background: var(--bg-tertiary);
+}
+
+.legacy-download,
+.legacy-retry {
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.legacy-retry {
+    margin-top: 8px;
+}
+/* Toolbar controls shared with tphysics's editors. */
+.toolbar-btn.has-uncommitted {
+    position: relative;
+}
+
+.toolbar-btn.has-uncommitted::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-green);
+}
+
+#save-btn.has-count {
+    width: auto;
+    gap: 3px;
+    padding: 0 5px 0 3px;
+}
+
+.toolbar-count,
+.toolbar-commit-count {
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent-green);
+    color: var(--bg-primary);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 14px;
+}
+
+.toolbar-count[hidden] {
+    display: none;
+}
+
+.toolbar-label-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.toolbar-label-btn[hidden] {
+    display: none;
+}
+
+.toolbar-commit {
+    color: var(--accent-green);
+    border-color: color-mix(in srgb, var(--accent-green) 45%, transparent);
+}
+
+.toolbar-commit:hover {
+    background: color-mix(in srgb, var(--accent-green) 14%, transparent);
+    border-color: var(--accent-green);
+}
+
+.toolbar-discard:hover {
+    background: color-mix(in srgb, var(--accent-red) 12%, transparent);
+    color: var(--accent-red);
+}
+
+.toolbar-label-btn:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+}
+
+.sync-notice {
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.sync-notice[hidden] {
+    display: none;
+}
+
+.sync-notice-error {
+    color: var(--accent-red);
+}
+
+@media (max-width: 1280px) {
+    #file-indicator {
+        max-width: 60px;
+    }
+}
+
+@media (max-width: 1150px) {
+    .toolbar-label-text {
+        display: none;
+    }
+
+    .sync-status .sync-status-label {
+        display: none;
+    }
+}
