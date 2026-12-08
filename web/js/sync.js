@@ -408,6 +408,9 @@ export function createSync({ onChange } = {}) {
                     shimBase: CONFIG.shimBase,
                 });
                 await storeTokenResponse(refreshed, generation);
+                if (generation !== authGeneration || !tokens) {
+                    throw new SyncError('auth', 'Not signed in.');
+                }
                 return tokens.accessToken;
             } catch (error) {
                 // Another tab may have rotated the refresh token after this page
@@ -428,6 +431,9 @@ export function createSync({ onChange } = {}) {
                                 shimBase: CONFIG.shimBase,
                             });
                             await storeTokenResponse(refreshed, generation);
+                            if (generation !== authGeneration || !tokens) {
+                                throw new SyncError('auth', 'Not signed in.');
+                            }
                             return tokens.accessToken;
                         } catch (retryError) {
                             error = retryError;
@@ -784,7 +790,7 @@ export function createSync({ onChange } = {}) {
         if (await markerPresent(token, owner, repo, branch)) {
             return true;
         }
-        return rootIsScaffoldOnly(token, owner, repo, branch);
+        return rootIsScaffoldOnly(token, owner, repo, branch, head);
     }
 
     /**
@@ -820,15 +826,17 @@ export function createSync({ onChange } = {}) {
      *
      * @returns {Promise<boolean>}
      */
-    async function rootIsScaffoldOnly(token, owner, repo, branch) {
-        let head;
-        try {
-            head = await getRef({ token, owner, repo, branch });
-        } catch (error) {
-            if (error instanceof GitHubError && (error.status === 404 || error.status === 409)) {
-                return true;
+    async function rootIsScaffoldOnly(token, owner, repo, branch, knownHead = null) {
+        let head = knownHead;
+        if (!head) {
+            try {
+                head = await getRef({ token, owner, repo, branch });
+            } catch (error) {
+                if (error instanceof GitHubError && (error.status === 404 || error.status === 409)) {
+                    return true;
+                }
+                throw error;
             }
-            throw error;
         }
         if (!head) {
             return true;
@@ -2055,34 +2063,38 @@ export function createSync({ onChange } = {}) {
             // Delete every path the repository holds for this program, not just
             // the ones this device remembers. A file added elsewhere would
             // otherwise survive the delete and be pulled back as the program.
-            const remotePaths = await withToken(async (token) => {
-                const head = await getRef({
-                    token,
-                    owner: workspace.owner,
-                    repo: workspace.repo,
-                    branch: workspace.branch,
+            try {
+                const remotePaths = await withToken(async (token) => {
+                    const head = await getRef({
+                        token,
+                        owner: workspace.owner,
+                        repo: workspace.repo,
+                        branch: workspace.branch,
+                    });
+                    if (!head) {
+                        return committed;
+                    }
+                    const hashes = await remoteProjectHashes(project, head.sha, kind);
+                    return Object.keys(hashes);
                 });
-                if (!head) {
-                    return committed;
-                }
-                const hashes = await remoteProjectHashes(project, head.sha, kind);
-                return Object.keys(hashes);
-            });
 
-            const toDelete = remotePaths.length > 0 ? remotePaths : committed;
+                const toDelete = remotePaths.length > 0 ? remotePaths : committed;
 
-            await withToken((token) =>
-                commitFiles({
-                    token,
-                    owner: workspace.owner,
-                    repo: workspace.repo,
-                    branch: workspace.branch,
-                    files: [],
-                    deletes: toDelete.map((path) => `${repoRoot(kind)}/${project}/${path}`),
-                    message: `Delete ${project}`,
-                    identity: identityFor(user),
-                }),
-            );
+                await withToken((token) =>
+                    commitFiles({
+                        token,
+                        owner: workspace.owner,
+                        repo: workspace.repo,
+                        branch: workspace.branch,
+                        files: [],
+                        deletes: toDelete.map((path) => `${repoRoot(kind)}/${project}/${path}`),
+                        message: `Delete ${project}`,
+                        identity: identityFor(user),
+                    }),
+                );
+            } catch (error) {
+                throw asSyncError(error);
+            }
         }
 
         await vault.deleteProject(project, { kind });

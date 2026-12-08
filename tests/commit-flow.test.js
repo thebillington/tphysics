@@ -256,10 +256,7 @@ test('a rate-limited preview says so and is not an auth error', async (t) => {
         () => sync.previewCommit('demo'),
         (error) => {
             assert.match(error.message, /limiting requests/i);
-            // Deliberately only "not auth": this path currently lets the raw
-            // GitHubError out, so it has no `kind` at all. The requirement is
-            // that a busy account is never mistaken for a signed-out one.
-            assert.notEqual(error.kind, 'auth');
+            assert.equal(error.kind, 'busy');
             return true;
         },
     );

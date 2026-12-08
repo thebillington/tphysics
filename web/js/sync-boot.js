@@ -389,7 +389,9 @@ export async function mountSync(host, local) {
             }
         }
 
-        conflictedNames.delete(name);
+        if (!Array.isArray(result.conflicts) || result.conflicts.length === 0) {
+            conflictedNames.delete(name);
+        }
         showConflictNotice();
         await refreshCommitState();
         await local.refreshList();

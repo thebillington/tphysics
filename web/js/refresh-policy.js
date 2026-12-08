@@ -21,6 +21,17 @@ export function refreshOutcome(error) {
         // fetch rejects with TypeError when the request cannot be made.
         return 'network';
     }
+    // A 200-with-error body has no HTTP status but does carry GitHub's OAuth
+    // code. `bad_refresh_token`/`expired_token`/`access_denied` mean the grant
+    // is gone and the student has to sign in again.
+    if (
+        typeof error.code === 'string' &&
+        error.code !== '' &&
+        error.code !== 'http_error' &&
+        error.code !== 'unknown_error'
+    ) {
+        return 'auth';
+    }
     if (typeof error.status === 'number') {
         if (error.status === 0 || error.status >= 500) {
             return 'network';
