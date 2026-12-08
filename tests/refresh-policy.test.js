@@ -14,6 +14,10 @@ test('a 5xx or unreachable relay keeps the session', () => {
     assert.equal(refreshOutcome({ status: 503 }), 'network');
 });
 
+test('a rate-limit body does not sign the student out', () => {
+    assert.equal(refreshOutcome({ code: 'slow_down', status: 429 }), 'network');
+});
+
 test('a rejected refresh signs out', () => {
     // This is the shape refreshAccessToken really throws for a 200-with-error
     // body: a DeviceFlowError carrying the OAuth code and no HTTP status.

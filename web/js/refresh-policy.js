@@ -22,13 +22,13 @@ export function refreshOutcome(error) {
         return 'network';
     }
     // A 200-with-error body has no HTTP status but does carry GitHub's OAuth
-    // code. `bad_refresh_token`/`expired_token`/`access_denied` mean the grant
-    // is gone and the student has to sign in again.
+    // code. Only the codes that mean the grant is gone sign the student out;
+    // `slow_down` and a rate-limit body must keep the session.
     if (
         typeof error.code === 'string' &&
-        error.code !== '' &&
-        error.code !== 'http_error' &&
-        error.code !== 'unknown_error'
+        ['bad_refresh_token', 'expired_token', 'access_denied', 'invalid_grant'].includes(
+            error.code,
+        )
     ) {
         return 'auth';
     }
