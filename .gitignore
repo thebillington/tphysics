@@ -100,8 +100,13 @@ ENV/
 # mypy
 .mypy_cache/
 
-docs
+docs/*
+!docs/GITHUB-SYNC.md
 
 # Dev symlinks
 web/examples
 web/tphysics.py
+
+# Node and the auth relay
+node_modules/
+relay/.wrangler/
