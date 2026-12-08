@@ -527,7 +527,7 @@ export function mountCommit(root, sync, handlers = {}) {
     function renderClean() {
         const section = el('section', 'commit-section commit-empty');
         section.append(
-            el('p', 'sync-lede', 'Nothing to save.'),
+            el('p', 'sync-lede', 'Nothing to commit.'),
             (() => {
                 const line = el('p', 'sync-text');
                 line.append(aroundProjectName('', ' has no uncommitted changes.'));

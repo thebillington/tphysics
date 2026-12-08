@@ -135,19 +135,104 @@ test('a half-seeded scaffold is repaired rather than refused', async (t) => {
         { 'README.md': '# leftover seed\n' },
         { scaffold: false },
     );
-    assert.equal(sync.workspace, null);
-
-    await sync.createWorkspace();
+    // Connect adopts a scaffold-only root and repairs it; createWorkspace is
+    // not needed for a half-seeded first attempt.
     assert.ok(sync.workspace);
     assert.equal(world.requests.some((r) => r.path.includes('tphysics.json')), true);
 });
 
-test('a pull failure reported quietly leaves a good connection alone', async (t) => {
+test('a quiet pull from offline stays offline', async (t) => {
+    const { sync, world } = await connected(t);
+    world.offline(true);
+    await sync.connect();
+    assert.equal(sync.status, 'offline');
+
+    await assert.rejects(() => sync.pull({ quiet: true }));
+    assert.equal(sync.status, 'offline');
+});
+
+test('a quiet pull failure reports offline, not a lost session', async (t) => {
     const { sync, world } = await connected(t);
     world.offline(true);
 
     await assert.rejects(() => sync.pull({ quiet: true }));
-    assert.equal(sync.status, 'connected');
+    assert.equal(sync.status, 'offline');
+    assert.ok(sync.workspace);
+});
+
+test('discard leaves a conflicted file alone', async (t) => {
+    const { sync, world } = await connected(t);
+
+    await sync.writeFiles('demo', 'main.py', 'print("base")\n');
+    await sync.commit({ project: 'demo', paths: ['main.py'], message: 'Base' });
+    world.commitElsewhere({ 'work/demo/main.py': 'print("theirs")\n' });
+    await sync.writeFiles('demo', 'main.py', 'print("mine")\n');
+
+    const preview = await sync.previewCommit('demo');
+    assert.equal(preview.conflicts.length, 1);
+
+    await sync.discard('demo');
+    assert.equal((await sync.readProject('demo'))['main.py'], 'print("mine")\n');
+});
+
+test('a conflict found during an initial pull is not forgotten', async (t) => {
+    const { sync, world } = await connected(t);
+
+    await sync.writeFiles('demo', 'main.py', 'print("mine")\n');
+    world.commitElsewhere({
+        'work/demo/main.py': 'print("theirs")\n',
+        'work/demo/other.py': 'print("other")\n',
+    });
+
+    await sync.pull();
+    const preview = await sync.previewCommit('demo');
+    assert.equal(preview.conflicts.length, 1, JSON.stringify(preview));
+    assert.equal((await sync.readProject('demo'))['main.py'], 'print("mine")\n');
+});
+
+test('a 403 while checking the marker is not an adoption', async (t) => {
+    const { sync, world } = await connected(
+        t,
+        { 'notes.txt': 'not ours\n' },
+        { scaffold: false },
+    );
+
+    world.failNext(403, { message: 'Forbidden' }, {}, {
+        match: (request) => request.path.includes('contents/tphysics.json'),
+    });
+
+    await assert.rejects(() => sync.createWorkspace());
+    assert.equal(sync.workspace, null);
+});
+
+test('an empty repository is adopted and scaffolded', async (t) => {
+    idb.reset();
+    const world = installFakeGitHub({ owner: OWNER, repo: REPO_NAME, branch: 'main' });
+    t.after(() => world.restore());
+    await saveTokens({
+        accessToken: 'test-token',
+        expiresAt: Date.now() + 60 * 60 * 1000,
+        scope: 'repo',
+    });
+
+    const sync = createSync();
+    await sync.connect();
+    assert.ok(sync.workspace);
+
+    await sync.createWorkspace();
+    assert.ok(sync.workspace);
+});
+
+test('deleting a committed program removes paths this device never saw', async (t) => {
+    const { sync, world } = await connected(t);
+
+    await sync.writeFiles('demo', 'main.py', 'print(1)\n');
+    await sync.commit({ project: 'demo', paths: ['main.py'], message: 'Add demo' });
+    world.commitElsewhere({ 'work/demo/stray.py': 'print("stray")\n' });
+
+    await sync.deleteProject('demo');
+    await sync.pull();
+    assert.deepEqual(await sync.readProject('demo'), {});
 });
 
 test('the vault keeps only the work namespace', async () => {

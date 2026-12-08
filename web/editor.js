@@ -110,9 +110,6 @@
             fileIndicator.title = currentFileName
                 ? name + ' \u2014 saved on this device \u00b7 not in GitHub yet'
                 : 'Not saved yet';
-            if (typeof host.onStateChange === 'function') {
-                host.onStateChange();
-            }
         }
 
         function markDirty() {
@@ -169,6 +166,9 @@
             setName: (name) => {
                 currentFileName = typeof name === 'string' && name !== '' ? name : null;
                 updateFileIndicator();
+                if (typeof host.onStateChange === 'function') {
+                    host.onStateChange();
+                }
             },
             isDirty: () => dirty,
             getLastSaved: () => lastSavedCode,
@@ -176,6 +176,9 @@
                 lastSavedCode = code;
                 dirty = false;
                 updateFileIndicator();
+                if (typeof host.onStateChange === 'function') {
+                    host.onStateChange();
+                }
             },
             showStatus,
             clearConsole,
@@ -345,6 +348,9 @@
             lastSavedCode = editor.getValue();
             dirty = false;
             updateFileIndicator();
+            if (typeof host.onStateChange === 'function') {
+                host.onStateChange();
+            }
             exampleSelect.value = '';
         });
 

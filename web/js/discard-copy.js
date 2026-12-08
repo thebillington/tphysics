@@ -6,7 +6,7 @@
  * restored is the wrong thing to say immediately before an action that cannot be
  * undone.
  *
- * Both the REPL and the turtle editor discard through this, so the wording
+ * The editor discards through this, so the wording
  * cannot drift between them, and the rule is testable without a browser.
  */
 
@@ -84,7 +84,7 @@ export function discardCopy({ paths = [], conflicts = [], subject = '', noun = '
         what =
             thing(restored.length) +
             ' goes back to the version in GitHub and ' +
-            removedPhrase(removed.length) +
+            removedPhrase(removed.length, noun) +
             ': ' +
             listed;
     }
@@ -120,8 +120,8 @@ export function discardCopy({ paths = [], conflicts = [], subject = '', noun = '
  * @param {number} count
  * @returns {string}
  */
-function removedPhrase(count) {
-    return plural(count, '1 file is', count + ' files are') +
+function removedPhrase(count, noun = 'file') {
+    return plural(count, `1 ${noun} is`, `${count} ${noun}s are`) +
         ' not in GitHub, so ' +
         plural(count, 'it will be removed', 'they will be removed');
 }

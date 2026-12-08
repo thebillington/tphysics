@@ -30,6 +30,7 @@ import { normalizeProjectName, safeJoin } from './vault/paths.js';
 import { planMerge } from './reconcile.js';
 import { missingFromSnapshot, snapshotContents, snapshotMatchesHead } from './preview.js';
 import { describeChange } from './commit-status.js';
+import { refreshOutcome } from './refresh-policy.js';
 
 /**
  * The hash half of a stored snapshot entry.
@@ -138,9 +139,6 @@ const WORKSPACE_MARKER = 'tphysics.json';
 /** Directory inside the repo that holds program projects. */
 const WORK_ROOT = 'work';
 
-/** Key the page uses to remember the last project opened on this device. */
-const LAST_PROJECT_KEY = 'tphysics_last_project';
-
 /**
  * Repository root per kind.
  *
@@ -213,6 +211,16 @@ function asSyncError(error) {
         }
         if (error.status === 0 || error.status >= 500) {
             return new SyncError('network', 'Could not reach GitHub. Your work is saved on this device.', { cause: error });
+        }
+        if (error.status === 403) {
+            // SAML, a token restriction or an ambiguous secondary limit. It is
+            // not proof that the repository is somebody else's, so it must not
+            // produce destructive advice or forget a working workspace.
+            return new SyncError(
+                'network',
+                'GitHub would not allow that request just now. Nothing was changed.',
+                { cause: error },
+            );
         }
         return new SyncError('config', error.message, { cause: error });
     }
@@ -293,6 +301,9 @@ export function createSync({ onChange } = {}) {
     /** In-flight pull, so Check and the automatic catch-up share one request. */
     let pullInFlight = null;
 
+    /** Incremented on sign-out so a late token response cannot resurrect a session. */
+    let authGeneration = 0;
+
     const listeners = new Set();
     if (typeof onChange === 'function') {
         listeners.add(onChange);
@@ -350,7 +361,10 @@ export function createSync({ onChange } = {}) {
         return Date.now() >= tokens.expiresAt - EXPIRY_SKEW_MS;
     }
 
-    async function storeTokenResponse(response) {
+    async function storeTokenResponse(response, generation = authGeneration) {
+        if (generation !== authGeneration) {
+            return;
+        }
         const expiresAt = response.expiresIn ? Date.now() + response.expiresIn * 1000 : undefined;
         tokens = {
             accessToken: response.accessToken,
@@ -386,13 +400,14 @@ export function createSync({ onChange } = {}) {
         }
 
         refreshInFlight = (async () => {
+            const generation = authGeneration;
             try {
                 const refreshed = await refreshAccessToken({
                     clientId: CONFIG.clientId,
                     refreshToken: tokens.refreshToken,
                     shimBase: CONFIG.shimBase,
                 });
-                await storeTokenResponse(refreshed);
+                await storeTokenResponse(refreshed, generation);
                 return tokens.accessToken;
             } catch (error) {
                 // Another tab may have rotated the refresh token after this page
@@ -412,7 +427,7 @@ export function createSync({ onChange } = {}) {
                                 refreshToken: latest.refreshToken,
                                 shimBase: CONFIG.shimBase,
                             });
-                            await storeTokenResponse(refreshed);
+                            await storeTokenResponse(refreshed, generation);
                             return tokens.accessToken;
                         } catch (retryError) {
                             error = retryError;
@@ -422,11 +437,7 @@ export function createSync({ onChange } = {}) {
 
                 // A blocked network or relay is not an expiry. Keep the token and
                 // let the next request retry; only a rejected refresh signs out.
-                const network =
-                    (error && error.name === 'TypeError') ||
-                    (error && typeof error.status === 'number' && error.status >= 500) ||
-                    (error && typeof error.status === 'number' && error.status === 0);
-                if (network) {
+                if (refreshOutcome(error) === 'network') {
                     throw new SyncError(
                         'network',
                         'Could not refresh the GitHub sign-in. You are offline; your work is safe on this device.',
@@ -503,6 +514,7 @@ export function createSync({ onChange } = {}) {
             throw new SyncError('config', 'This copy of tphysics has no GitHub app configured.');
         }
 
+        const generation = authGeneration;
         signInController = new AbortController();
         const combined = signal
             ? AbortSignal.any
@@ -537,7 +549,7 @@ export function createSync({ onChange } = {}) {
                 onTick,
             });
 
-            await storeTokenResponse(response);
+            await storeTokenResponse(response, generation);
             await connect();
         } catch (error) {
             if (error && error.name === 'AbortError') {
@@ -642,7 +654,7 @@ export function createSync({ onChange } = {}) {
                     await clearWorkspace();
                 } else {
                     const usable = await withToken((token) =>
-                        isWorkspaceRepo(token, user.login, REPO_NAME, repo.default_branch, repo.size),
+                        workspaceUsable(token, user.login, REPO_NAME, repo.default_branch),
                     );
 
                     if (!usable) {
@@ -673,15 +685,16 @@ export function createSync({ onChange } = {}) {
                     throw syncError;
                 }
                 if (syncError.kind === 'config') {
-                    // The repository exists but is not ours. Do not keep a
-                    // remembered workspace pointing at it.
+                    // A definitive "not ours" answer. Do not keep a remembered
+                    // workspace pointing at somebody else's repository.
                     workspace = null;
                     await clearWorkspace();
+                    return;
                 }
-                // A network or rate-limit problem here should not sign the user
-                // out, and should not discard the workspace we loaded
-                // optimistically. The outer catch reports `offline` when both
-                // survive.
+                // A network, rate-limit or 403 answer is inconclusive. Let the
+                // outer catch report offline rather than claiming a connection
+                // that could not be checked.
+                throw syncError;
             }
 
             setStatus('connected');
@@ -742,18 +755,35 @@ export function createSync({ onChange } = {}) {
      * write `work/` into somebody else's project. The marker file decides, and an
      * empty repository counts as fair game because it holds nothing to damage.
      *
+     * An existing repository is usable when it is empty (no branch), carries
+     * the marker, or its root is exactly the scaffold a half-finished first
+     * attempt would have left. `repo.size` is deliberately not consulted:
+     * GitHub calculates it hourly and a brand-new non-empty repository can
+     * report 0, which would adopt somebody else's work.
+     *
      * @param {string} token
      * @param {string} owner
      * @param {string} repo
      * @param {string} branch
-     * @param {number} size Repository size in KB, from the repo object.
      * @returns {Promise<boolean>}
      */
-    async function isWorkspaceRepo(token, owner, repo, branch, size) {
-        if (!size) {
+    async function workspaceUsable(token, owner, repo, branch) {
+        let head;
+        try {
+            head = await getRef({ token, owner, repo, branch });
+        } catch (error) {
+            if (error instanceof GitHubError && (error.status === 404 || error.status === 409)) {
+                return true;
+            }
+            throw error;
+        }
+        if (!head) {
             return true;
         }
-        return markerPresent(token, owner, repo, branch);
+        if (await markerPresent(token, owner, repo, branch)) {
+            return true;
+        }
+        return rootIsScaffoldOnly(token, owner, repo, branch);
     }
 
     /**
@@ -811,9 +841,8 @@ export function createSync({ onChange } = {}) {
         const allowed = new Set(['README.md', 'work', WORKSPACE_MARKER]);
         const roots = new Set(
             entries
-                .map((entry) => (entry && typeof entry.path === 'string'))
-                .map((entry, index) => (entry ? entries[index].path.split('/')[0] : null))
-                .filter(Boolean),
+                .filter((entry) => entry && typeof entry.path === 'string')
+                .map((entry) => entry.path.split('/')[0]),
         );
         return [...roots].every((name) => allowed.has(name));
     }
@@ -849,19 +878,14 @@ export function createSync({ onChange } = {}) {
                     }
                     throw error;
                 }
-            } else if (repo.size) {
+            } else {
                 // An existing repository is adopted only when it is ours. An
                 // empty repository is fine, the marker is fine, and a root that
                 // is exactly the scaffold is a half-finished first attempt. A
                 // repository with anything else is somebody's work: refuse.
-                const branch = repo.default_branch;
-                const ours =
-                    (await withToken((token) =>
-                        markerPresent(token, user.login, REPO_NAME, branch),
-                    )) ||
-                    (await withToken((token) =>
-                        rootIsScaffoldOnly(token, user.login, REPO_NAME, branch),
-                    ));
+                const ours = await withToken((token) =>
+                    workspaceUsable(token, user.login, REPO_NAME, repo.default_branch),
+                );
 
                 if (!ours) {
                     throw new SyncError(
@@ -893,6 +917,7 @@ export function createSync({ onChange } = {}) {
 
     /** Forget this device. Local work is untouched. */
     async function disconnect() {
+        authGeneration += 1;
         await clearTokens();
         await clearWorkspace();
         // Do not let an in-flight attempt resurrect a token after signing out.
@@ -935,17 +960,14 @@ export function createSync({ onChange } = {}) {
         }
 
         try {
-            setStatus('connected');
-
             const head = await withToken((token) =>
                 getRef({ token, owner: workspace.owner, repo: workspace.repo, branch: workspace.branch }),
             );
             if (!head) {
+                setStatus('connected');
                 return { projects: 0, applied: 0, conflicts: [] };
             }
 
-            // Both namespaces live in the same repository, so one pull covers
-            // programs and drawings.
             const conflicts = [];
             let applied = 0;
             let count = 0;
@@ -965,12 +987,15 @@ export function createSync({ onChange } = {}) {
                 }
             }
 
+            setStatus('connected');
             emit();
             return { projects: count, applied, conflicts };
         } catch (error) {
             const syncError = asSyncError(error);
             if (syncError.kind === 'auth') {
                 setStatus('signed-out', syncError);
+            } else if (syncError.kind === 'network' && workspace) {
+                setStatus('offline', syncError);
             } else if (!quiet) {
                 setStatus('error', syncError);
             }
@@ -1266,7 +1291,15 @@ export function createSync({ onChange } = {}) {
                 await vault.writeCommitSnapshot(
                     project,
                     {
-                        sha: remaining.length === 0 ? head.sha : snapshot ? snapshot.sha : head.sha,
+                        // A conflict means the snapshot does not describe HEAD.
+                        // Advancing sha here would make the next preview treat
+                        // the repository as already seen and forget the clash.
+                        sha:
+                            remaining.length === 0
+                                ? head.sha
+                                : snapshot
+                                  ? snapshot.sha
+                                  : null,
                         files: nextFiles,
                     },
                     { kind },
@@ -1443,7 +1476,13 @@ export function createSync({ onChange } = {}) {
             return { sha: result.sha, message: trimmedMessage };
         } catch (error) {
             const syncError = asSyncError(error);
-            setStatus(syncError.kind === 'auth' ? 'signed-out' : 'error', syncError);
+            if (syncError.kind === 'auth') {
+                setStatus('signed-out', syncError);
+            } else if (syncError.kind === 'network' && workspace) {
+                setStatus('offline', syncError);
+            } else {
+                setStatus('error', syncError);
+            }
             throw syncError;
         } finally {
             committing = false;
@@ -1738,7 +1777,7 @@ export function createSync({ onChange } = {}) {
                     remote = await remoteProjectHashes(project, reconciled.headSha, kind);
                 } catch (error) {
                     if (error && (error.rateLimited || error.kind === 'busy')) {
-                        throw error;
+                        throw asSyncError(error);
                     }
                     remote = {};
                 }
@@ -1752,7 +1791,7 @@ export function createSync({ onChange } = {}) {
                         return await readBlobText(remote[path]);
                     } catch (error) {
                         if (error && (error.rateLimited || error.kind === 'busy')) {
-                            throw error;
+                            throw asSyncError(error);
                         }
                         // Offline, or the file is gone upstream: the snapshot copy,
                         // if any, is still better than nothing.
@@ -1844,7 +1883,17 @@ export function createSync({ onChange } = {}) {
         const preview = await previewCommit(name, kind);
         const project = storedProjectName(name);
         const wanted = Array.isArray(paths) ? new Set(paths) : null;
-        const chosen = preview.paths.filter((entry) => wanted === null || wanted.has(entry.path));
+        const conflictPaths = new Set(
+            (preview.conflicts || []).map((entry) => entry.path),
+        );
+        // A path changed on both sides is never written or deleted here. The
+        // copy module filters conflicts before calling, but the destructive
+        // function must not depend on its caller remembering to.
+        const chosen = preview.paths.filter(
+            (entry) =>
+                !conflictPaths.has(entry.path) &&
+                (wanted === null || wanted.has(entry.path)),
+        );
 
         const snapshot = await vault.readCommitSnapshot(project, { kind });
         const committedFiles = (snapshot && snapshot.files) || {};
@@ -2003,6 +2052,25 @@ export function createSync({ onChange } = {}) {
                 );
             }
 
+            // Delete every path the repository holds for this program, not just
+            // the ones this device remembers. A file added elsewhere would
+            // otherwise survive the delete and be pulled back as the program.
+            const remotePaths = await withToken(async (token) => {
+                const head = await getRef({
+                    token,
+                    owner: workspace.owner,
+                    repo: workspace.repo,
+                    branch: workspace.branch,
+                });
+                if (!head) {
+                    return committed;
+                }
+                const hashes = await remoteProjectHashes(project, head.sha, kind);
+                return Object.keys(hashes);
+            });
+
+            const toDelete = remotePaths.length > 0 ? remotePaths : committed;
+
             await withToken((token) =>
                 commitFiles({
                     token,
@@ -2010,7 +2078,7 @@ export function createSync({ onChange } = {}) {
                     repo: workspace.repo,
                     branch: workspace.branch,
                     files: [],
-                    deletes: committed.map((path) => `${repoRoot(kind)}/${project}/${path}`),
+                    deletes: toDelete.map((path) => `${repoRoot(kind)}/${project}/${path}`),
                     message: `Delete ${project}`,
                     identity: identityFor(user),
                 }),
@@ -2072,18 +2140,6 @@ export function createSync({ onChange } = {}) {
             // The files moved; only the record of what was last committed is
             // still under the old name. That costs a dirty check, not the work.
             console.warn('[tphysics] rename', from, target, error);
-        }
-
-        // The page reopens the last project on the next visit, so it must not
-        // keep pointing at the name that no longer exists.
-        if (kind === 'work') {
-            try {
-                if (localStorage.getItem(LAST_PROJECT_KEY) === from) {
-                    localStorage.setItem(LAST_PROJECT_KEY, target);
-                }
-            } catch {
-                // A blocked storage partition only costs the reopen.
-            }
         }
 
         emit();

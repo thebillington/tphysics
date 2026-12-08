@@ -529,8 +529,6 @@ export function isAvailable() {
  */
 export async function listProjects(kind = 'work') {
     const prefix = keyPrefix(kind);
-    // Other namespaces are directories inside this one, so without this a turtle
-    // drawings folder would be offered to the student as a project.
     const otherNamespaces = new Set(
         Object.values(KIND_DIRS).filter((dir) => dir !== '' && dir !== kindDir(kind)),
     );

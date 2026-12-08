@@ -14,6 +14,7 @@ import { confirmAction, notify } from './ui/dialog.js';
 import { mountCommit } from './ui/commit.js';
 import { mountConnect } from './ui/connect.js';
 import { mountStatus } from './ui/status.js';
+import { shouldPull } from './pull-trigger.js';
 
 /**
  * @param {object} host
@@ -244,22 +245,25 @@ export async function mountSync(host, local) {
             pulledFor = null;
         }
 
-        const entered =
-            status === 'connected' &&
-            key !== '' &&
-            (lastStatus !== 'connected' || key !== lastWorkspaceKey);
+        const entered = shouldPull({
+            status,
+            previousStatus: lastStatus,
+            workspaceKey: key,
+            previousWorkspaceKey: lastWorkspaceKey,
+            pulledFor,
+        });
 
         lastStatus = status;
         lastWorkspaceKey = key;
 
-        if (typeof sync.workspace === 'object') {
+        if (!pulling && status === 'connected' && key !== '') {
             setNotice('');
         }
 
         void refreshCommitState();
         local.list?.setCurrent();
 
-        if (entered && pulledFor !== key) {
+        if (entered) {
             void catchUp(false, key);
         }
     }
@@ -331,12 +335,16 @@ export async function mountSync(host, local) {
             return;
         }
 
-        const compared = preview.unverified
-            ? ' Nothing was compared with GitHub; this uses the last commit saved on this device.'
-            : '';
+        let message = copy.message;
+        if (preview.unverified) {
+            message = message
+                .replace(/the version in GitHub/g, 'the last commit saved on this device')
+                .replace(/not in GitHub/g, 'not in the last commit saved on this device');
+            message += ' GitHub was not checked.';
+        }
         const ok = await confirmAction({
             title: copy.title,
-            message: copy.message + compared,
+            message,
             confirmLabel: 'Discard',
             danger: true,
         });
@@ -465,7 +473,15 @@ export async function mountSync(host, local) {
     }
 
     async function checkGitHub() {
-        if (sync.status === 'offline') {
+        if (!sync.workspace && !sync.identity) {
+            setNotice('Connect GitHub before checking for programs.', 'error');
+            return;
+        }
+        if (pulling) {
+            setNotice('Already checking GitHub\u2026');
+            return;
+        }
+        if (sync.status === 'offline' || sync.status === 'error') {
             try {
                 await sync.connect();
             } catch {

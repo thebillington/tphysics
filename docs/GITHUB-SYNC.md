@@ -184,8 +184,9 @@ that must not be ported blindly.
   selected file goes in. Deleting a committed program commits a deletion;
 - `discard()` reconciles first and never guesses when both sides changed;
 - `pull()` gains `{ quiet }` and a shared in-flight promise. A failed quiet pull
-  must not flip a good `connected` status; it reports through the status control
-  and leaves the session alone. An auth failure still moves to signed-out;
+  must not become `error`: a network failure moves to `offline` and keeps the
+  token/workspace, while an auth failure moves to signed-out. The session is
+  never discarded by a background check;
 - rate limits and auth failures become typed `SyncError`s. The union is
   `auth | network | conflict | config | busy`.
 
@@ -235,8 +236,9 @@ repository still has the program and writes it back. tphysics changes
 - a program with no commit snapshot is deleted locally; no network;
 - a committed program with no workspace/token is **refused**: “Sign in to GitHub
   to delete a program that was committed”;
-- a committed program with a workspace commits the deletions first; if that
-  fails, nothing is deleted locally and the error is reported.
+- a committed program with a workspace deletes **every path under its repository
+  prefix** (not just the ones this device remembers), then the local copy; if
+  that fails, nothing is deleted locally and the error is reported.
 
 The confirmation has three variants, chosen **before** it is shown:
 
@@ -255,7 +257,7 @@ copy and snapshot.
 **Marker enforcement is added to `createWorkspace`, with a repair path.** An
 existing `tphysics-workspace` is adopted when **any** of these is true:
 
-- the repository is empty (no branch);
+- the repository is empty (no branch, read from the ref, never `repo.size`);
 - `tphysics.json` exists at HEAD;
 - the root tree contains only the scaffold it would have written itself
   (`README.md`, `work/`).
@@ -887,12 +889,14 @@ Added:
   prior text, not a hash → discard restores that text → commit would publish it;
   a bare hash in `before` is refused;
 - **delete**: committed + offline refuses and keeps the program; remote failure
-  keeps it; never-committed deletes locally; success removes both; the
-  sync-absent local layer refuses a committed program too;
-- **pull trigger**: offline at boot → online pulls once; success is remembered
-  per workspace; failure clears the flag so reconnect retries; sign-out and a
-  different workspace reset it; Check always attempts; two rapid triggers share
-  one in-flight pull;
+  keeps it; never-committed deletes locally; success removes both and any stale
+  remote path; the sync-absent local layer refuses a committed program too;
+- **pull trigger**: the pure rule in `pull-trigger.js` covers offline at boot →
+  online pulls once, success remembered per workspace, failure clearing the
+  flag, sign-out/workspace reset, and no pull without a workspace; two rapid
+  triggers share one in-flight pull;
+- **refresh policy**: the pure rule in `refresh-policy.js` keeps a session on a
+  network/relay failure and signs out only on a rejected refresh token;
 - **refresh**: network failure keeps the token and reports `offline`; a
   `bad_refresh_token` reloads the record and retries once before signing out;
 - **pull results**: applied/conflict/failure are surfaced on `#sync-status` and
@@ -906,8 +910,10 @@ chromium --headless=new --virtual-time-budget=4000 --dump-dom <url>
 
 `--virtual-time-budget` is required, and the harness sets
 `data-smoke="ok"` only after mounting; the check exits non-zero if it is absent.
-It covers OPFS mounting and the three dialogs. Focus/ARIA and stacked-dialog
-behaviour are a manual keyboard-only pass, because `--dump-dom` cannot see them.
+It proves the single-program commit dialog renders against a fake `Sync`; it does
+not load the vault, `boot-local.js` or OPFS. Focus/ARIA, stacked-dialog behaviour
+and the real storage backends are a manual keyboard/browser pass, because
+`--dump-dom` cannot see them.
 
 Manual/OG checks after phase 2a:
 

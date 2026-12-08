@@ -23,7 +23,7 @@ const MODULES = {
         'idbReadFile', 'idbReadProject', 'kindDir', 'keyPrefix',
     ],
     'web/js/sync.js': [
-        'asSyncError', 'decodeBase64', 'identityFor', 'contentHashGuard',
+        'asSyncError', 'decodeBase64', 'identityFor', 'workspaceUsable', 'markerPresent', 'rootIsScaffoldOnly',
     ],
     'web/js/ui/dialog.js': [
         'el', 'enqueue', 'createShell',
@@ -50,7 +50,7 @@ function isDefined(source, name) {
 for (const [file, helpers] of Object.entries(MODULES)) {
     test(`${file} defines its internal helpers`, async () => {
         const source = await readFile(file, 'utf8');
-        const missing = helpers.filter((name) => name !== 'contentHashGuard' && !isDefined(source, name));
+        const missing = helpers.filter((name) => !isDefined(source, name));
         assert.deepEqual(missing, [], `${file} is missing: ${missing.join(', ')}`);
     });
 }

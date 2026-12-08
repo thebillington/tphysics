@@ -65,3 +65,13 @@ test('plain path strings still work, and are treated as restorable', () => {
     assert.deepEqual(copy.paths, ['main.py']);
     assert.match(copy.message, /goes back to/);
 });
+
+test('program wording is used when the caller asks for it', () => {
+    const copy = discardCopy({
+        paths: [{ path: 'main.py', status: 'modified' }],
+        subject: 'demo',
+        noun: 'program',
+    });
+    assert.match(copy.message, /1 program goes back/);
+    assert.doesNotMatch(copy.message, /1 file goes back/);
+});

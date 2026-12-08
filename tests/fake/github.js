@@ -129,7 +129,7 @@ export function installFakeGitHub({
             private: true,
             owner: { login: owner },
             default_branch: branch,
-            size: flat ? Math.max(1, Math.ceil(bytes / 1024)) : 0,
+            size: flat ? Math.ceil(bytes / 1024) : 0,
             permissions: { admin: true, push: true, pull: true },
         };
     };

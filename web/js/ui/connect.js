@@ -504,6 +504,13 @@ export function mountConnect(element, sync) {
                 run: startSignIn,
             };
         }
+        if (kind === 'busy') {
+            return {
+                message: 'GitHub is busy. Try again in a few minutes.',
+                label: 'Try again',
+                run: errorSource === 'signin' ? startSignIn : retryConnect,
+            };
+        }
         if (kind === 'auth' || errorSource === 'signin') {
             return {
                 message: 'GitHub needs you to sign in again.',
