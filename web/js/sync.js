@@ -689,6 +689,7 @@ export function createSync({ onChange } = {}) {
                     // workspace pointing at somebody else's repository.
                     workspace = null;
                     await clearWorkspace();
+                    setStatus('connected');
                     return;
                 }
                 // A network, rate-limit or 403 answer is inconclusive. Let the

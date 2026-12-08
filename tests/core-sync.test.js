@@ -123,8 +123,10 @@ test('an existing repository with foreign work is refused', async (t) => {
         { 'notes.txt': 'not ours\n' },
         { scaffold: false },
     );
-    // connect() could not adopt it, so there is no workspace to reuse.
+    // connect() could not adopt it, so there is no workspace to reuse, but the
+    // session itself is still usable (the panel offers Create).
     assert.equal(sync.workspace, null);
+    assert.equal(sync.status, 'connected');
 
     await assert.rejects(() => sync.createWorkspace(), /contains other work/);
 });
