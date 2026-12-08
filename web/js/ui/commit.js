@@ -1,17 +1,11 @@
 /**
- * The commit dialog: choose the files, read the diff, write the message, commit.
+ * The commit dialog: read the diff, write the message, commit.
  *
- * This is the only route from the editor to GitHub, and it stays deliberately
- * manual. It knows nothing about git: `sync.dirty()` says what has changed and
- * `sync.commit()` does the work, so the view is a file list, the diff for the
- * selected file, a message field and one primary action.
- *
- * The window is deliberately large: a commit is something to look at before it
- * happens, and a small modal showing only filenames hides the thing being
- * approved. The left column holds the changed files, the right pane the unified
- * diff for whichever file is selected. Ticking a file does not select it, and
- * selecting a file does not tick it: one decides what goes into the commit, the
- * other decides what is on screen.
+ * A tphysics program is one file, so this is a single-program window: the
+ * whole-file diff, the message and one primary action. The file list and its
+ * listbox ARIA from pydle's multi-file dialog are not rendered. It knows nothing
+ * about git: `sync.previewCommit()` says what changed and `sync.commit()` does
+ * the work.
  *
  * There is one dialog per page, mounted once. `open(project)` returns a promise
  * that resolves when the dialog closes:
@@ -214,7 +208,7 @@ function buildDiff(change) {
 function recoveryHint(error) {
     switch (error.kind) {
         case 'auth':
-            return 'Reconnect in Your work, then try again.';
+            return 'Reconnect in GitHub, then try again.';
         case 'conflict':
             return 'Another device committed first. Nothing was lost, so try again.';
         default:
@@ -385,7 +379,7 @@ export function mountCommit(root, sync, handlers = {}) {
         const count = state.selected.size;
 
         if (submitBtn) {
-            submitBtn.textContent = state.busy ? 'Saving\u2026' : submitLabel(count);
+            submitBtn.textContent = state.busy ? 'Committing\u2026' : submitLabel(count);
             submitBtn.disabled = !readyToSubmit();
         }
 
@@ -878,6 +872,7 @@ export function mountCommit(root, sync, handlers = {}) {
      */
     function renderBanner() {
         banner.textContent = '';
+        banner.removeAttribute('role');
         banner.hidden = true;
         banner.className = 'commit-banner';
 
@@ -1039,14 +1034,11 @@ export function mountCommit(root, sync, handlers = {}) {
         diffPanel = el('section', 'commit-diff-panel');
         diffPanel.setAttribute('role', 'region');
 
-        // A tphysics program is one file, so the file picker is noise: show the
-        // whole-file diff as the dialog's single working surface.
-        if (state.paths.length === 1) {
-            main.classList.add('commit-main-single');
-            main.append(diffPanel);
-        } else {
-            main.append(filesPanel, diffPanel);
-        }
+        // A tphysics program is one file: the whole-file diff is the dialog's
+        // only working surface. The file-picker DOM is not attached at all, so
+        // its listbox ARIA can never reach a screen reader.
+        main.classList.add('commit-main-single');
+        main.append(diffPanel);
         body.append(main);
 
         /* What a commit is, as a disclosure rather than an icon. It answers the

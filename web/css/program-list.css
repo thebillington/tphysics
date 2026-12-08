@@ -1,3 +1,13 @@
+/* Saved-programs list ------------------------------------------------ */
+
+.programs-list {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.programs-items {
+    list-style: none;
     margin: 0;
     padding: 0;
 }
@@ -337,4 +347,25 @@
     .sync-status .sync-status-label {
         display: none;
     }
+}
+
+/* Compact toolbar, driven by the editor pane's own width. */
+body.toolbar-compact .toolbar-label-text {
+    display: none;
+}
+
+body.toolbar-compact #file-indicator {
+    max-width: 60px;
+}
+
+body.toolbar-compact .sync-status .sync-status-label {
+    display: none;
+}
+
+body.toolbar-compact #save-btn.has-count {
+    padding: 0 4px 0 2px;
+}
+
+body.toolbar-compact #sync-notice {
+    max-width: 180px;
 }

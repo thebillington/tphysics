@@ -123,7 +123,10 @@
                         <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                         <span id="save-count" class="toolbar-count" aria-hidden="true" hidden></span>
                     </button>
-                    <button id="discard-btn" class="toolbar-label-btn toolbar-discard" type="button" hidden title="Throw away changes that are not in GitHub">Discard</button>
+                    <button id="discard-btn" class="toolbar-label-btn toolbar-discard" type="button" hidden title="Throw away changes that are not in GitHub" aria-label="Discard changes">
+                        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                        <span class="toolbar-label-text">Discard</span>
+                    </button>
                     <button id="commit-btn" class="toolbar-label-btn toolbar-commit" type="button" hidden title="Put this program in GitHub">
                         <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="22"/></svg>
                         <span class="toolbar-label-text">Commit</span>
@@ -196,7 +199,7 @@ while True:
         <div class="overlay-content" role="dialog" aria-modal="true" aria-labelledby="load-title">
             <div class="overlay-header">
                 <h2 id="load-title">Open a program <span class="file-note">(on this device)</span></h2>
-                <button id="close-load" class="btn btn-close">&times;</button>
+                <button id="close-load" class="btn btn-close" aria-label="Close Open a program">&times;</button>
             </div>
             <div id="load-body" class="file-list"></div>
             <div id="legacy-saves" class="legacy-saves" hidden></div>

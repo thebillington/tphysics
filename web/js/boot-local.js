@@ -128,8 +128,11 @@ export async function mountLocal(host) {
         const note = document.createElement('p');
         note.className = 'legacy-note';
         note.textContent =
-            'These were kept in the old format and could not all be moved yet. ' +
-            'Open one and save it again, or download it before clearing site data.';
+            report && report.writeFailed
+                ? 'These were kept in the old format and could not all be moved yet. ' +
+                  'Open one and save it again, or download it before clearing site data.'
+                : 'These are also kept in the old format. A program with the same name ' +
+                  'above is the copy being used; download one before clearing site data.';
         legacyHost.append(note);
 
         for (const save of saves) {

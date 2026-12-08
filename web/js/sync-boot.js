@@ -73,6 +73,8 @@ export async function mountSync(host, local) {
             count: safe,
         });
 
+        host.setIndicatorNote(signedIn() && safe === 0 ? 'in GitHub' : 'not in GitHub yet');
+
         saveBtn.classList.toggle('has-uncommitted', badge.visible);
         saveBtn.classList.toggle('has-count', badge.visible);
         if (saveCount) {
@@ -256,7 +258,7 @@ export async function mountSync(host, local) {
         lastStatus = status;
         lastWorkspaceKey = key;
 
-        if (!pulling && status === 'connected' && key !== '') {
+        if (status === 'signed-out') {
             setNotice('');
         }
 
@@ -367,10 +369,13 @@ export async function mountSync(host, local) {
                 host.markSaved(code);
             } else if (Array.isArray(result.removed) && result.removed.length > 0) {
                 host.setCode('');
+                host.setName(null);
                 host.markSaved('');
             }
         }
 
+        conflictedNames.delete(name);
+        local.list?.setConflicted([...conflictedNames]);
         await refreshCommitState();
         await local.refreshList();
         const count = result.restored.length + result.removed.length;
@@ -500,6 +505,14 @@ export async function mountSync(host, local) {
                 'Committed ' + count + (count === 1 ? ' file' : ' files') + ' to GitHub',
                 'ready',
             );
+            if (result.project) {
+                conflictedNames.delete(result.project);
+                local.list?.setConflicted([...conflictedNames]);
+                if (conflictedNames.size === 0) {
+                    setNotice('');
+                    local.list?.setNotice('');
+                }
+            }
             void refreshCommitState();
         },
         onClose: () => {

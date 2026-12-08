@@ -350,7 +350,7 @@ web/editor.js          no static imports
                    onStateChange, syncUnavailable, setUncommitted,
                    registerActions, runAction }
   - await import('./js/boot-local.js')  -> mountLocal(host)
-       returns { programs, refreshList, legacy }
+       returns { programs, list, refreshList, flush, confirmLeave, deleteProgram, legacy }
        catch: Save/Load disabled, Download remains, but editor.js still lists
               raw localStorage keys for Download/Copy
   - await import('./js/sync-boot.js')   -> mountSync(host, local)
@@ -375,8 +375,9 @@ web/js/sync-boot.js    static imports of sync + GitHub UI
 copies only the supplied keys, so `sync-boot` adding `commit` cannot drop
 `save`. `runAction(name)` reads the live registry at click time, so the program
 list and the example selector always call the current handler. `mountLocal`
-returns `{ programs, refreshList, legacy }`; it does **not** return the action
-map, because a snapshot would go stale the moment `sync-boot` upgrades an action.
+returns `{ programs, list, refreshList, flush, confirmLeave, deleteProgram, legacy }`;
+it does **not** return the action map, because a snapshot would go stale the
+moment `sync-boot` upgrades an action.
 `mountSync(host, local)` receives that object and uses
 `local.programs`/`local.refreshList`. `confirmLeave` **wraps** the local one
 (sync guard first for named programs, so the student is not asked twice);
@@ -1134,7 +1135,7 @@ Each phase is a commit, and the tree works after each.
 | Delete upgrade could wrap a refusing local handler | §5.4: `deleteProgram` replaced; `confirmLeave` wrapped sync-first |
 | Pull notice would fight `mountStatus` over `#sync-status` | §6/§5.5: separate `#sync-notice`, `aria-live`, text in compact mode |
 | Duplicate `const actions` | Removed |
-| `mountLocal` returns stale actions | Returns `{ programs, refreshList, legacy }`; `runAction` live; unregistered action shows a notice |
+| `mountLocal` returns stale actions | Returns `{ programs, list, refreshList, flush, confirmLeave, deleteProgram, legacy }`; `runAction` live; unregistered action shows a notice |
 | `committed()` true for an empty snapshot | Requires at least one file |
 | Preview legacy string-as-content test | Dropped; no-content path is `before-missing` |
 | Token-endpoint busy mapping claimed only | `device-flow.js` carries status; `asSyncError` maps 403/429 to `busy` |

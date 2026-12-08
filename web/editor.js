@@ -93,6 +93,16 @@
             const maxConsoleHeight = canvasRect.height - 100;
             consoleWrapper.style.height = Math.max(minConsoleHeight, Math.min(maxConsoleHeight, newConsoleHeight)) + 'px';
         });
+        // The canvas is drag-resizable, so the editor pane can shrink on a wide
+        // screen. Collapse the toolbar from the pane's own width, not the viewport.
+        const editorPanel = document.querySelector('.editor-panel');
+        if (editorPanel && typeof ResizeObserver === 'function') {
+            new ResizeObserver((entries) => {
+                const width = entries[0] ? entries[0].contentRect.width : 1000;
+                document.body.classList.toggle('toolbar-compact', width < 520);
+            }).observe(editorPanel);
+        }
+
         document.addEventListener('mouseup', () => {
             if (isHResizing) {
                 isHResizing = false;
@@ -103,12 +113,13 @@
         });
 
         let uncommitted = false;
+        let indicatorNote = 'not in GitHub yet';
 
         function updateFileIndicator() {
             const name = currentFileName || 'untitled';
-            fileIndicator.textContent = dirty ? name + ' \u2022' : name;
+            fileIndicator.textContent = dirty ? '\u2022 ' + name : name;
             fileIndicator.title = currentFileName
-                ? name + ' \u2014 saved on this device \u00b7 not in GitHub yet'
+                ? name + ' \u2014 saved on this device \u00b7 ' + indicatorNote
                 : 'Not saved yet';
         }
 
@@ -196,6 +207,11 @@
             },
             setUncommitted: (value) => {
                 uncommitted = Boolean(value);
+            },
+            setIndicatorNote: (note) => {
+                indicatorNote =
+                    typeof note === 'string' && note !== '' ? note : 'not in GitHub yet';
+                updateFileIndicator();
             },
             registerActions: (partial) => {
                 if (!partial || typeof partial !== 'object') {
@@ -524,7 +540,7 @@
             if (anyDialogOpen()) {
                 return;
             }
-            if (e.ctrlKey && e.key === 'Enter') {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                 e.preventDefault();
                 runCode();
                 return;
@@ -536,9 +552,8 @@
         });
 
         document.addEventListener('keyup', (e) => {
-            if (anyDialogOpen()) {
-                return;
-            }
+            // A key released while a dialog is open must still reach the game,
+            // or a held arrow would keep moving after the dialog closes.
             if (workerReady && tickRunning && GAME_KEYS.has(e.key)) {
                 e.preventDefault();
                 worker.postMessage({ type: 'keyup', key: e.key });
@@ -554,6 +569,108 @@
             worker.postMessage({ type: 'click', x, y, button: e.button });
         });
 
+        /**
+         * The last resort when even local persistence fails.
+         *
+         * Old saves are still plain `localStorage` strings; list them with Open
+         * and Download so a broken vault can never make existing work invisible.
+         */
+        function showLegacyFallback() {
+            const prefix = 'tphysics_file_';
+            const overlay = document.getElementById('load-overlay');
+            const body = document.getElementById('load-body');
+            if (!overlay || !body) {
+                return;
+            }
+
+            let names = [];
+            try {
+                for (let index = 0; index < localStorage.length; index += 1) {
+                    const key = localStorage.key(index);
+                    if (typeof key === 'string' && key.startsWith(prefix)) {
+                        names.push(key.slice(prefix.length));
+                    }
+                }
+            } catch {
+                names = [];
+            }
+            names.sort();
+
+            body.replaceChildren();
+            const heading = document.createElement('p');
+            heading.className = 'programs-empty-text';
+            heading.textContent = 'Old saves in this browser';
+            body.append(heading);
+
+            const note = document.createElement('p');
+            note.className = 'programs-empty-hint';
+            note.textContent =
+                'Saving is unavailable, but these old saves can still be opened or downloaded.';
+            body.append(note);
+
+            for (const name of names) {
+                const row = document.createElement('div');
+                row.className = 'legacy-row';
+
+                const open = document.createElement('button');
+                open.type = 'button';
+                open.className = 'legacy-open';
+                open.textContent = name;
+                open.addEventListener('click', () => {
+                    let code = null;
+                    try {
+                        code = localStorage.getItem(prefix + name);
+                    } catch {
+                        code = null;
+                    }
+                    if (typeof code !== 'string') {
+                        return;
+                    }
+                    editor.setValue(code);
+                    currentFileName = name;
+                    lastSavedCode = code;
+                    dirty = false;
+                    updateFileIndicator();
+                    overlay.classList.add('hidden');
+                    showStatus('Opened an old save. Download or copy it before clearing site data.', 'ready');
+                });
+
+                const download = document.createElement('button');
+                download.type = 'button';
+                download.className = 'legacy-download';
+                download.textContent = 'Download';
+                download.addEventListener('click', () => {
+                    let code = null;
+                    try {
+                        code = localStorage.getItem(prefix + name);
+                    } catch {
+                        code = null;
+                    }
+                    if (typeof code !== 'string') {
+                        return;
+                    }
+                    const blob = new Blob([code], { type: 'text/x-python' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = name + '.py';
+                    link.click();
+                    URL.revokeObjectURL(url);
+                });
+
+                row.append(open, download);
+                body.append(row);
+            }
+
+            actions.openLoad = () => {
+                overlay.classList.remove('hidden');
+            };
+            const loadBtn = document.getElementById('load-btn');
+            if (loadBtn) {
+                loadBtn.disabled = false;
+            }
+        }
+
         initWorker();
 
         /*
@@ -568,6 +685,7 @@
         } catch (error) {
             console.warn('[tphysics] local storage unavailable', error);
             host.syncUnavailable();
+            showLegacyFallback();
         }
 
         if (local) {

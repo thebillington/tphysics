@@ -495,12 +495,39 @@ export function mountConnect(element, sync) {
                 run: startSignIn,
             };
         }
-        if (kind === 'network') {
+        if (errorSource === 'workspace' || awaitingWorkspace) {
             return {
                 message:
-                    'Could not reach the sign-in service. Your school network may block it. ' +
-                    'Everything else still works.',
+                    kind === 'network'
+                        ? 'Could not reach GitHub to create the repository. Nothing was changed.'
+                        : 'The repository could not be created. Nothing was changed.',
                 label: 'Try again',
+                run: createWorkspace,
+            };
+        }
+        if (errorSource === 'signin') {
+            if (kind === 'network') {
+                return {
+                    message:
+                        'Could not reach the sign-in service. Your school network may block it. ' +
+                        'Everything else still works.',
+                    label: 'Try again',
+                    run: startSignIn,
+                };
+            }
+            if (kind === 'busy') {
+                return {
+                    message: 'GitHub is busy. Try again in a few minutes.',
+                    label: 'Try again',
+                    run: startSignIn,
+                };
+            }
+            if (kind === 'config' && error && typeof error.message === 'string' && error.message !== '') {
+                return { message: error.message, label: 'Try again', run: startSignIn };
+            }
+            return {
+                message: 'GitHub needs you to sign in again.',
+                label: 'Sign in with GitHub',
                 run: startSignIn,
             };
         }
@@ -508,36 +535,27 @@ export function mountConnect(element, sync) {
             return {
                 message: 'GitHub is busy. Try again in a few minutes.',
                 label: 'Try again',
-                run: errorSource === 'signin' ? startSignIn : retryConnect,
+                run: retryConnect,
             };
         }
-        if (kind === 'auth' || errorSource === 'signin') {
+        if (kind === 'network') {
+            return {
+                message:
+                    'Could not reach GitHub. Your programs are safe on this device. ' +
+                    'Try again when you are online.',
+                label: 'Try again',
+                run: retryConnect,
+            };
+        }
+        if (kind === 'auth') {
             return {
                 message: 'GitHub needs you to sign in again.',
                 label: 'Sign in with GitHub',
                 run: startSignIn,
             };
         }
-        if (awaitingWorkspace) {
-            return {
-                message: 'The repository could not be created. Nothing was changed.',
-                label: 'Try again',
-                run: createWorkspace,
-            };
-        }
         if (kind === 'config' && error && typeof error.message === 'string' && error.message !== '') {
-            return {
-                message: error.message,
-                label: 'Try again',
-                run: retryConnect,
-            };
-        }
-        if (kind === 'network') {
-            return {
-                message: 'Could not reach the sign-in service. Your school network may block it. Everything else still works.',
-                label: 'Try again',
-                run: retryConnect,
-            };
+            return { message: error.message, label: 'Try again', run: retryConnect };
         }
         return {
             message:

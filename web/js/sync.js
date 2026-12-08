@@ -996,9 +996,9 @@ export function createSync({ onChange } = {}) {
                 setStatus('signed-out', syncError);
             } else if (syncError.kind === 'network' && workspace) {
                 setStatus('offline', syncError);
-            } else if (!quiet) {
-                setStatus('error', syncError);
             }
+            // A busy/conflict/config answer is about this request, not the
+            // session: the caller shows it without hiding the controls.
             throw syncError;
         }
     }
@@ -1480,9 +1480,8 @@ export function createSync({ onChange } = {}) {
                 setStatus('signed-out', syncError);
             } else if (syncError.kind === 'network' && workspace) {
                 setStatus('offline', syncError);
-            } else {
-                setStatus('error', syncError);
             }
+            // conflict/config/busy belong to the dialog, not the connection.
             throw syncError;
         } finally {
             committing = false;
